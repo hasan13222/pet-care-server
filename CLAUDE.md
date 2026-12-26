@@ -85,6 +85,7 @@ tests/helpers/e2e.setup.ts                     # in-memory MongoDB, Stripe and e
 - **Unit** (`tests/unit/`): logic and edge cases of one unit; fast, no network or database.
 - **E2E** (`tests/e2e/`): organized by feature or user flow. Send real HTTP requests to the app exported by `src/app.ts` (sign up, log in, create a post). `tests/helpers/e2e.setup.ts` starts an in-memory MongoDB for each file, clears it after each test, and stubs Stripe and `sendEmail`.
 - Test environment variables are set in `vitest.config.mts` so that `.env` values are never used. Add every new config variable there too.
+- **CI:** `.github/workflows/ci.yml` runs lint, type checks, all tests and the build on every pull request and push to `main`. It does not deploy.
 - A new feature needs unit tests for its logic and an e2e test for its main flow. A bug fix needs a test that fails without the fix.
 
 ## Environment variables
