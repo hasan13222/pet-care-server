@@ -59,9 +59,7 @@ const sendLinkToEmail = async (payload: TChangePassword) => {
 
 const setForgottenPasswordIntoDB = async (useremail: string, payload: TChangePassword) => {
   //  check if user exists
-  console.log(useremail)
   const user = await User.findOne({email: useremail}).select('+password');
-  console.log(user)
   if (!user) {
     throw new AppError(StatusCodes.NOT_FOUND, 'User not found');
   }

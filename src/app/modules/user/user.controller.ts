@@ -64,22 +64,26 @@ const promoteUser = () =>
 
 const followUser = () =>
   catchAsync(async (req: Request, res: Response) => {
-    const userId = req.params.id;
-    const result = await UserServices.followUserIntoDB(userId, req.body);
+    const result = await UserServices.followUserIntoDB(
+      req.user._id,
+      req.body.following,
+    );
     sendResponse(res, {
       status: StatusCodes.OK,
-      message: 'User Promoted successfully',
+      message: 'User followed successfully',
       data: result,
     });
   });
 
   const unfollowUser = () =>
   catchAsync(async (req: Request, res: Response) => {
-    const userId = req.params.id;
-    const result = await UserServices.unfollowUserIntoDB(userId, req.body);
+    const result = await UserServices.unfollowUserIntoDB(
+      req.user._id,
+      req.body.following,
+    );
     sendResponse(res, {
       status: StatusCodes.OK,
-      message: 'User Promoted successfully',
+      message: 'User unfollowed successfully',
       data: result,
     });
   });

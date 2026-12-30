@@ -85,7 +85,7 @@ const getAllPosts = catchAsync(async (req: Request, res: Response) => {
 
 const updatePost = catchAsync(async (req: Request, res: Response) => {
   const PostId = req.params.id;
-  const result = await PostServices.updatePostIntoDB(PostId, req.body);
+  const result = await PostServices.updatePostIntoDB(PostId, req.user, req.body);
   sendResponse(res, {
     status: StatusCodes.OK,
     message: 'Post updated successfully',
@@ -96,7 +96,7 @@ const updatePost = catchAsync(async (req: Request, res: Response) => {
 const interactPost = catchAsync(async (req: Request, res: Response) => {
   const PostId = req.params.id;
   const queryObj = req.query;
-  const result = await PostServices.interactPostIntoDB(PostId, req.body, queryObj);
+  const result = await PostServices.interactPostIntoDB(PostId, req.user._id, req.body, queryObj);
   sendResponse(res, {
     status: StatusCodes.OK,
     message: 'Post updated successfully',
@@ -113,7 +113,7 @@ const paymentForPremiumPost = catchAsync(async (req: Request, res: Response) => 
     payment_method_types: ['card'],
     description: 'Software development services',
     shipping: {
-      name: req.body.accessUser,
+      name: req.user.name,
       address: {
         line1: '510 Townsend St',
         postal_code: '98140',
@@ -125,7 +125,7 @@ const paymentForPremiumPost = catchAsync(async (req: Request, res: Response) => 
   });
 
   
-  const result = await PostServices.accessUserForPremiumPostIntoDB(PostId, req.body);
+  const result = await PostServices.accessUserForPremiumPostIntoDB(PostId, req.user._id);
 
   sendResponse(res, {
     status: StatusCodes.OK,
@@ -139,7 +139,7 @@ const paymentForPremiumPost = catchAsync(async (req: Request, res: Response) => 
 
 const deletePost = catchAsync(async (req: Request, res: Response) => {
   const PostId = req.params.id;
-  const result = await PostServices.deletePostFromDB(PostId);
+  const result = await PostServices.deletePostFromDB(PostId, req.user);
   sendResponse(res, {
     status: StatusCodes.OK,
     message: 'Post deleted successfully',

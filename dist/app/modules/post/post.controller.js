@@ -89,7 +89,7 @@ const getAllPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0,
 // });
 const updatePost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const PostId = req.params.id;
-    const result = yield post_service_1.PostServices.updatePostIntoDB(PostId, req.body);
+    const result = yield post_service_1.PostServices.updatePostIntoDB(PostId, req.user, req.body);
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'Post updated successfully',
@@ -99,7 +99,7 @@ const updatePost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, 
 const interactPost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const PostId = req.params.id;
     const queryObj = req.query;
-    const result = yield post_service_1.PostServices.interactPostIntoDB(PostId, req.body, queryObj);
+    const result = yield post_service_1.PostServices.interactPostIntoDB(PostId, req.user._id, req.body, queryObj);
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'Post updated successfully',
@@ -114,7 +114,7 @@ const paymentForPremiumPost = (0, catchAsync_1.catchAsync)((req, res) => __await
         payment_method_types: ['card'],
         description: 'Software development services',
         shipping: {
-            name: req.body.accessUser,
+            name: req.user.name,
             address: {
                 line1: '510 Townsend St',
                 postal_code: '98140',
@@ -124,7 +124,7 @@ const paymentForPremiumPost = (0, catchAsync_1.catchAsync)((req, res) => __await
             },
         },
     });
-    const result = yield post_service_1.PostServices.accessUserForPremiumPostIntoDB(PostId, req.body);
+    const result = yield post_service_1.PostServices.accessUserForPremiumPostIntoDB(PostId, req.user._id);
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'Payment done successfully',
@@ -136,7 +136,7 @@ const paymentForPremiumPost = (0, catchAsync_1.catchAsync)((req, res) => __await
 }));
 const deletePost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const PostId = req.params.id;
-    const result = yield post_service_1.PostServices.deletePostFromDB(PostId);
+    const result = yield post_service_1.PostServices.deletePostFromDB(PostId, req.user);
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'Post deleted successfully',

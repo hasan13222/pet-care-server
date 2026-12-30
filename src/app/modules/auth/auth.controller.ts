@@ -3,20 +3,25 @@ import { catchAsync } from '../../utils/catchAsync';
 import { sendAuthResponse, sendResponse } from '../../utils/sendResponse';
 import { AuthServices } from './auth.services';
 import { StatusCodes } from 'http-status-codes';
+import { HydratedDocument } from 'mongoose';
 // import config from '../../config';
 import  jwt, {JwtPayload } from 'jsonwebtoken';
 import config from '../../config';
+import { TUser } from '../user/user.interface';
+
+// create() and select('+password') both return the hash.
+const withoutPassword = (user: HydratedDocument<TUser>) => {
+  const data: Partial<TUser> = user.toObject();
+  delete data.password;
+  return data;
+};
 
 const signup = catchAsync(async (req: Request, res: Response) => {
   const result = await AuthServices.createUserIntoDB(req.body);
-  const data = Object.assign(result);
-  delete data.password;
-
-  console.log("signup", result)
   return sendResponse(res, {
     status: StatusCodes.CREATED,
     message: 'User registered successfully',
-    data: data,
+    data: withoutPassword(result),
   });
 });
 
@@ -65,7 +70,7 @@ const login = catchAsync(async (req: Request, res: Response) => {
     token,
     refreshToken,
     message: 'User Logged In successfully',
-    data: user,
+    data: withoutPassword(user),
   });
 });
 
@@ -83,7 +88,6 @@ const logout = () => (req: Request, res: Response) => {
   //   httpOnly: true,
   //   sameSite: config.node_env === 'Production' ? 'none' : 'lax',
   // });
-  console.log('hit here');
   return sendResponse(res, {
     status: StatusCodes.OK,
     message: 'User Logged out successfully',

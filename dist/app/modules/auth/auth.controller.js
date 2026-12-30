@@ -20,15 +20,18 @@ const http_status_codes_1 = require("http-status-codes");
 // import config from '../../config';
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const config_1 = __importDefault(require("../../config"));
+// create() and select('+password') both return the hash.
+const withoutPassword = (user) => {
+    const data = user.toObject();
+    delete data.password;
+    return data;
+};
 const signup = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const result = yield auth_services_1.AuthServices.createUserIntoDB(req.body);
-    const data = Object.assign(result);
-    delete data.password;
-    console.log("signup", result);
     return (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.CREATED,
         message: 'User registered successfully',
-        data: data,
+        data: withoutPassword(result),
     });
 }));
 const changePassword = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -70,7 +73,7 @@ const login = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 
         token,
         refreshToken,
         message: 'User Logged In successfully',
-        data: user,
+        data: withoutPassword(user),
     });
 }));
 const checkLogin = () => (req, res) => {
@@ -86,7 +89,6 @@ const logout = () => (req, res) => {
     //   httpOnly: true,
     //   sameSite: config.node_env === 'Production' ? 'none' : 'lax',
     // });
-    console.log('hit here');
     return (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'User Logged out successfully',

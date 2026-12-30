@@ -13,8 +13,9 @@ exports.validateRequest = void 0;
 const validateRequest = (schema) => {
     return (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
         try {
-            console.log(req);
-            yield schema.parseAsync({ body: req.body });
+            // Keep only the fields the schema knows, so no others reach a controller.
+            const { body } = yield schema.parseAsync({ body: req.body });
+            req.body = body;
             next();
         }
         catch (err) {

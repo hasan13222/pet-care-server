@@ -8,19 +8,25 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UserServices = void 0;
+const http_status_codes_1 = require("http-status-codes");
+const AppError_1 = __importDefault(require("../../errors/AppError"));
 const user_model_1 = require("../user/user.model");
+const user_contsts_1 = require("./user.contsts");
 const getUserFromDB = (email) => __awaiter(void 0, void 0, void 0, function* () {
     const result = yield user_model_1.User.findOne({ email: email }).select('+').populate({ path: 'following', select: 'name profile_picture _id' });
     return result;
 });
 const getOtherUserFromDB = (userId) => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield user_model_1.User.findById(userId).select('+').populate({ path: 'following', select: 'name profile_picture _id' });
+    const result = yield user_model_1.User.findById(userId).select(user_contsts_1.PUBLIC_PROFILE_FIELDS).populate({ path: 'following', select: 'name profile_picture _id' });
     return result;
 });
 const getAllUserFromDB = () => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield user_model_1.User.find().select('+');
+    const result = yield user_model_1.User.find().select(user_contsts_1.PUBLIC_USER_FIELDS);
     return result;
 });
 const updateUserIntoDB = (email, payload) => __awaiter(void 0, void 0, void 0, function* () {
@@ -29,12 +35,15 @@ const updateUserIntoDB = (email, payload) => __awaiter(void 0, void 0, void 0, f
     });
     return result;
 });
-const followUserIntoDB = (id, payload) => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield user_model_1.User.findByIdAndUpdate(id, { $addToSet: payload }, { new: true });
+const followUserIntoDB = (id, following) => __awaiter(void 0, void 0, void 0, function* () {
+    if (String(id) === following) {
+        throw new AppError_1.default(http_status_codes_1.StatusCodes.BAD_REQUEST, 'You can not follow yourself');
+    }
+    const result = yield user_model_1.User.findByIdAndUpdate(id, { $addToSet: { following } }, { new: true });
     return result;
 });
-const unfollowUserIntoDB = (id, payload) => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield user_model_1.User.findByIdAndUpdate(id, { $pull: payload }, { new: true });
+const unfollowUserIntoDB = (id, following) => __awaiter(void 0, void 0, void 0, function* () {
+    const result = yield user_model_1.User.findByIdAndUpdate(id, { $pull: { following } }, { new: true });
     return result;
 });
 const deleteUserFromDB = (id) => __awaiter(void 0, void 0, void 0, function* () {
@@ -46,7 +55,7 @@ const promoterUserToAdmin = (id) => __awaiter(void 0, void 0, void 0, function* 
     return result;
 });
 const getUserFollowersFromDB = (userId) => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield user_model_1.User.find({ following: { $in: [userId] } });
+    const result = yield user_model_1.User.find({ following: { $in: [userId] } }).select(user_contsts_1.PUBLIC_USER_FIELDS);
     return result;
 });
 exports.UserServices = {

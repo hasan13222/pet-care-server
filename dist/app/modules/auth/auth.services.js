@@ -53,9 +53,7 @@ const sendLinkToEmail = (payload) => __awaiter(void 0, void 0, void 0, function*
 });
 const setForgottenPasswordIntoDB = (useremail, payload) => __awaiter(void 0, void 0, void 0, function* () {
     //  check if user exists
-    console.log(useremail);
     const user = yield user_model_1.User.findOne({ email: useremail }).select('+password');
-    console.log(user);
     if (!user) {
         throw new AppError_1.default(http_status_codes_1.StatusCodes.NOT_FOUND, 'User not found');
     }
