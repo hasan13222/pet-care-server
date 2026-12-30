@@ -4,7 +4,7 @@ REST API for a pet-care social network: users sign up, follow each other, publis
 
 ## Tech stack
 
-- Language / runtime: TypeScript 5 (strict, CommonJS, target ES2016) on Node.js; no Node version is pinned
+- Language / runtime: TypeScript 5 (strict, CommonJS, target ES2016) on Node.js 22 (`engines` in `package.json`; `sanitize-html` needs 22.12 or later)
 - Framework: Express 4
 - Database / ORM: MongoDB with Mongoose 8
 - Validation / auth: Zod 3; JWT (`jsonwebtoken`) access and refresh tokens; `bcrypt`
@@ -65,8 +65,11 @@ To add a feature module:
 - **Async controllers** are wrapped in `catchAsync` (`src/app/utils/catchAsync.ts`). Some are factories that the route must call, such as `UserControllers.promoteUser()` and `AuthControllers.logout()`; check before wiring.
 - **Responses** go through `sendResponse` (`src/app/utils/sendResponse.ts`): `{ success, statusCode, message, data }`. Login uses `sendAuthResponse`, which adds `token` and `refreshToken`. `sendResponse` always sends `success: true`, and replaces the message with "Data not Found" for `null` or an empty array.
 - **Errors:** throw `new AppError(StatusCodes.X, 'message')` (`src/app/errors/AppError.ts`). The error response is `{ success: false, message, errorSources, stack }`.
-- **Validation:** Zod schemas wrap fields in `z.object({ body: z.object({...}) })`. `validateRequest` only checks: it does not replace `req.body`, so unknown fields still reach the controller and must be filtered there. It does not check params or query.
+- **Validation:** Zod schemas wrap fields in `z.object({ body: z.object({...}) })`. `validateRequest` replaces `req.body` with the parsed result, so fields missing from the schema are dropped before the controller. It does not check params or query.
 - **Auth:** `verifyToken()` allows any logged-in user, `verifyToken('admin')` only admins. It reads `Authorization: Bearer <token>` and sets `req.user` (`_id`, `email`, `role`, `name`, `following`, `token`).
+- **Roles:** `verifyToken` checks the role stored in the database, not the one in the token.
+- **User data:** select `PUBLIC_USER_FIELDS` or `PUBLIC_PROFILE_FIELDS` (`user.contsts.ts`) when returning other users; never their email or role.
+- **User HTML:** pass post, comment and reply HTML through `sanitizeUserHtml` (`src/app/utils/sanitizeUserHtml.ts`) before saving it.
 - **Passwords:** `password` is `select: 0` in the user model; use `.select('+password')` only to compare it. `User.create()` still returns the hash, so remove it before responding.
 - **Route order:** put fixed paths before parameter paths (`/me` before `/:userId`).
 - **Style:** Prettier with single quotes and semicolons. ESLint warns on `console`; do not add debug logging.

@@ -11,6 +11,7 @@ const handleZodError_1 = __importDefault(require("../errors/handleZodError"));
 const handleValidationError_1 = __importDefault(require("../errors/handleValidationError"));
 const handleCastError_1 = __importDefault(require("../errors/handleCastError"));
 const globalErrorHandler = (err, req, res, next) => {
+    var _a, _b, _c;
     if (err) {
         let statusCode = err.statusCode || http_status_codes_1.StatusCodes.INTERNAL_SERVER_ERROR;
         let message = err.message || 'Something went wrong';
@@ -35,7 +36,17 @@ const globalErrorHandler = (err, req, res, next) => {
             message = 'Invalid Id';
             statusCode = http_status_codes_1.StatusCodes.BAD_REQUEST;
         }
-        console.log(err);
+        // MongoDB's own message contains the duplicate value, such as an email.
+        if ((err === null || err === void 0 ? void 0 : err.code) === 11000) {
+            const path = (_b = Object.keys((_a = err.keyPattern) !== null && _a !== void 0 ? _a : {})[0]) !== null && _b !== void 0 ? _b : '';
+            message = `This ${path || 'value'} is already in use`;
+            errorSources = [{ path, message }];
+            statusCode = http_status_codes_1.StatusCodes.CONFLICT;
+        }
+        if (statusCode >= http_status_codes_1.StatusCodes.INTERNAL_SERVER_ERROR) {
+            // eslint-disable-next-line no-console
+            console.error((_c = err.stack) !== null && _c !== void 0 ? _c : err);
+        }
         return res.status(statusCode).json({
             success: false,
             message,

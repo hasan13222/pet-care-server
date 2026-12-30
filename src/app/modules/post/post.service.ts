@@ -1,142 +1,205 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { TPost } from './post.interface';
+import { StatusCodes } from 'http-status-codes';
+import { JwtPayload } from 'jsonwebtoken';
+import { FilterQuery, HydratedDocument, UpdateQuery } from 'mongoose';
+import AppError from '../../errors/AppError';
+import { sanitizeUserHtml } from '../../utils/sanitizeUserHtml';
+import { USER_ROLE, PUBLIC_USER_FIELDS } from '../user/user.contsts';
+import { TPost, TPostInteraction } from './post.interface';
 import { Post } from './post.model';
 
-const createPostIntoDB = async (payload: TPost) => {
-  const newPost = payload;
-  const result = await Post.create(newPost);
-  return result;
+// Posts saved before HTML was sanitized on save still need it when they are read.
+const toSafePost = (post: HydratedDocument<TPost>) => {
+  const data = post.toObject();
+  if (data.description) {
+    data.description = sanitizeUserHtml(data.description);
+  }
+  data.comments?.forEach((item) => {
+    item.comment = sanitizeUserHtml(item.comment);
+  });
+  data.replies?.forEach((item) => {
+    item.reply = sanitizeUserHtml(item.reply);
+  });
+  return data;
 };
 
-const getMyPostFromDB = async (userId: string) => {
-  const result = await Post.find({ user: userId })
-    .populate('user')
+const withSafeDescription = <T extends Partial<TPost>>(payload: T): T =>
+  payload.description === undefined
+    ? payload
+    : { ...payload, description: sanitizeUserHtml(payload.description) };
+
+const findPosts = async (filter: FilterQuery<TPost>, limit = 0) => {
+  const result = await Post.find(filter)
+    .populate('user', PUBLIC_USER_FIELDS)
     .populate({
       path: 'comments.userId',
       model: 'User',
-    })
-    .sort('-createdAt');
-  return result;
-};
-
-const getUserPostFromDB = async (userId: string) => {
-  const result = await Post.find({ user: userId })
-    .populate('user')
-    .populate({
-      path: 'comments.userId',
-      model: 'User',
-    })
-    .sort('-createdAt');
-  return result;
-};
-
-const getAllPostFromDB = async (limit: number) => {
-  const result = await Post.find()
-    .populate('user')
-    .populate({
-      path: 'comments.userId',
-      model: 'User',
+      select: PUBLIC_USER_FIELDS,
     })
     .populate({
       path: 'replies.userId',
       model: 'User',
+      select: PUBLIC_USER_FIELDS,
     })
     .sort('-createdAt')
     .limit(limit);
-  return result;
+  return result.map(toSafePost);
 };
+
+const createPostIntoDB = async (payload: TPost) => {
+  const result = await Post.create(withSafeDescription(payload));
+  return toSafePost(result);
+};
+
+const getMyPostFromDB = (userId: string) => findPosts({ user: userId });
+
+const getUserPostFromDB = (userId: string) => findPosts({ user: userId });
+
+const getAllPostFromDB = (limit: number) => findPosts({}, limit || 0);
 
 const getPostsSummaryFromDB = async () => {
   const posts = await Post.estimatedDocumentCount();
-  const premiumPosts = await Post.countDocuments({type: "premium"});
-  const tips = await Post.countDocuments({category: "tip"});
-  return {posts, premiumPosts, tips}
-}
+  const premiumPosts = await Post.countDocuments({ type: 'premium' });
+  const tips = await Post.countDocuments({ category: 'tip' });
+  return { posts, premiumPosts, tips };
+};
 
 // const getSingleFromDB = async (id: string) => {
 //   const result = await Post.findById(id);
 //   return result;
 // };
 
-const updatePostIntoDB = async (id: string, payload: Partial<TPost>) => {
-  const result = await Post.findByIdAndUpdate(id, payload, { new: true });
-  return result;
+const checkCanModifyPost = async (id: string, user: JwtPayload) => {
+  const post = await Post.findById(id);
+  if (!post) {
+    throw new AppError(StatusCodes.NOT_FOUND, 'Post not found');
+  }
+  if (!post.user.equals(user._id) && user.role !== USER_ROLE.admin) {
+    throw new AppError(
+      StatusCodes.FORBIDDEN,
+      'You can only change your own posts',
+    );
+  }
 };
 
-const interactPostIntoDB = async (id: string, payload: any, queryObj: any) => {
-  if (queryObj?.upvoted === 'true') {
-    await Post.findByIdAndUpdate(
-      id,
-      { $pull: { upvote: payload.downvote } },
-      { new: true },
-    );
-  }
-  if (queryObj?.downvoted === 'true') {
-    await Post.findByIdAndUpdate(
-      id,
-      { $pull: { downvote: payload.upvote } },
-      { new: true },
-    );
-  }
-  if (queryObj?.updateComment === 'edit') {
-    await Post.findByIdAndUpdate(
-      id,
-      { $pull: { comments: { _id: payload.comments?._id } } },
-      { new: true },
-    );
-    delete payload.comments._id;
-  }
-  if (queryObj?.updateComment === 'delete') {
-    const deletedCommnetPost = await Post.findByIdAndUpdate(
-      id,
-      { $pull: { comments: { _id: payload.comments?._id } } },
-      { new: true },
-    );
-    return deletedCommnetPost;
-  }
-  if (queryObj?.updateReply === 'edit') {
-    await Post.findByIdAndUpdate(
-      id,
-      { $pull: { replies: { _id: payload.replies?._id } } },
-      { new: true },
-    );
-    delete payload.replies._id;
-  }
-  if (queryObj?.updateReply === 'delete') {
-    const deletedReplyPost = await Post.findByIdAndUpdate(
-      id,
-      { $pull: { replies: { _id: payload.replies?._id } } },
-      { new: true },
-    );
-    return deletedReplyPost;
-  }
-  if ('_id' in payload) {
-    delete payload._id;
-  }
-  const result = await Post.findByIdAndUpdate(
-    id,
-    { $push: payload },
-    { new: true },
-  );
-  
-  return result;
-};
-
-const accessUserForPremiumPostIntoDB = async (
-  id: string,
-  payload: any,
+const updateMatchingPost = async (
+  filter: FilterQuery<TPost>,
+  update: UpdateQuery<TPost>,
+  notFoundMessage = 'Post not found',
 ) => {
-  const result = await Post.findByIdAndUpdate(
-    id,
-    { $push: payload },
-    { new: true },
-  );
-  return result;
+  const result = await Post.findOneAndUpdate(filter, update, { new: true });
+  if (!result) {
+    throw new AppError(StatusCodes.NOT_FOUND, notFoundMessage);
+  }
+  return toSafePost(result);
 };
 
-const deletePostFromDB = async (id: string) => {
+const updatePostIntoDB = async (
+  id: string,
+  user: JwtPayload,
+  payload: Partial<TPost>,
+) => {
+  await checkCanModifyPost(id, user);
+  return updateMatchingPost({ _id: id }, withSafeDescription(payload));
+};
+
+const requireText = (html: string | undefined) => {
+  const text = sanitizeUserHtml(html ?? '').trim();
+  if (!text) {
+    throw new AppError(StatusCodes.BAD_REQUEST, 'The text can not be empty');
+  }
+  return text;
+};
+
+const interactWithComment = (
+  postId: string,
+  userId: string,
+  { _id, comment }: NonNullable<TPostInteraction['comments']>,
+  action: unknown,
+) => {
+  const ownComment = {
+    _id: postId,
+    comments: { $elemMatch: { _id, userId } },
+  };
+  if (action === 'edit') {
+    return updateMatchingPost(
+      ownComment,
+      { $set: { 'comments.$.comment': requireText(comment) } },
+      'Comment not found',
+    );
+  }
+  if (action === 'delete') {
+    return updateMatchingPost(
+      ownComment,
+      { $pull: { comments: { _id, userId } } },
+      'Comment not found',
+    );
+  }
+  return updateMatchingPost(
+    { _id: postId },
+    { $push: { comments: { userId, comment: requireText(comment) } } },
+  );
+};
+
+const interactWithReply = (
+  postId: string,
+  userId: string,
+  { _id, commentId, reply }: NonNullable<TPostInteraction['replies']>,
+  action: unknown,
+) => {
+  const ownReply = { _id: postId, replies: { $elemMatch: { _id, userId } } };
+  if (action === 'edit') {
+    return updateMatchingPost(
+      ownReply,
+      { $set: { 'replies.$.reply': requireText(reply) } },
+      'Reply not found',
+    );
+  }
+  if (action === 'delete') {
+    return updateMatchingPost(
+      ownReply,
+      { $pull: { replies: { _id, userId } } },
+      'Reply not found',
+    );
+  }
+  return updateMatchingPost(
+    { _id: postId, comments: { $elemMatch: { _id: commentId } } },
+    { $push: { replies: { userId, commentId, reply: requireText(reply) } } },
+    'Comment not found',
+  );
+};
+
+const interactPostIntoDB = async (
+  id: string,
+  userId: string,
+  payload: TPostInteraction,
+  query: { updateComment?: unknown; updateReply?: unknown },
+) => {
+  if (payload.comments) {
+    return interactWithComment(
+      id,
+      userId,
+      payload.comments,
+      query.updateComment,
+    );
+  }
+  if (payload.replies) {
+    return interactWithReply(id, userId, payload.replies, query.updateReply);
+  }
+  return updateMatchingPost(
+    { _id: id },
+    payload.upvote !== undefined
+      ? { $addToSet: { upvote: userId }, $pull: { downvote: userId } }
+      : { $addToSet: { downvote: userId }, $pull: { upvote: userId } },
+  );
+};
+
+const accessUserForPremiumPostIntoDB = (id: string, userId: string) =>
+  updateMatchingPost({ _id: id }, { $addToSet: { accessUser: userId } });
+
+const deletePostFromDB = async (id: string, user: JwtPayload) => {
+  await checkCanModifyPost(id, user);
   const result = await Post.findByIdAndDelete(id);
-  return result;
+  return result && toSafePost(result);
 };
 
 export const PostServices = {
@@ -149,5 +212,5 @@ export const PostServices = {
   interactPostIntoDB,
   accessUserForPremiumPostIntoDB,
   getUserPostFromDB,
-  getPostsSummaryFromDB
+  getPostsSummaryFromDB,
 };

@@ -68,20 +68,18 @@ const promoteUser = () => (0, catchAsync_1.catchAsync)((req, res) => __awaiter(v
     });
 }));
 const followUser = () => (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const userId = req.params.id;
-    const result = yield user_service_1.UserServices.followUserIntoDB(userId, req.body);
+    const result = yield user_service_1.UserServices.followUserIntoDB(req.user._id, req.body.following);
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
-        message: 'User Promoted successfully',
+        message: 'User followed successfully',
         data: result,
     });
 }));
 const unfollowUser = () => (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const userId = req.params.id;
-    const result = yield user_service_1.UserServices.unfollowUserIntoDB(userId, req.body);
+    const result = yield user_service_1.UserServices.unfollowUserIntoDB(req.user._id, req.body.following);
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
-        message: 'User Promoted successfully',
+        message: 'User unfollowed successfully',
         data: result,
     });
 }));

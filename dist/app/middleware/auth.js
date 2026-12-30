@@ -19,50 +19,38 @@ const http_status_codes_1 = require("http-status-codes");
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const config_1 = __importDefault(require("../config"));
 const user_model_1 = require("../modules/user/user.model");
+const authenticate = (token, requiredRoles) => __awaiter(void 0, void 0, void 0, function* () {
+    // check if token is missing
+    if (!token) {
+        throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'You are not authorized');
+    }
+    // check if the token is valid
+    const decoded = jsonwebtoken_1.default.verify(token, config_1.default.access_token_secret);
+    // checking if the user is exist
+    const user = yield user_model_1.User.findOne({ email: decoded.email });
+    if (!user) {
+        throw new AppError_1.default(http_status_codes_1.StatusCodes.NOT_FOUND, 'This user is not found !!!');
+    }
+    // Use the stored role: the one in the token may be out of date.
+    const role = user.role;
+    if (requiredRoles.length > 0 && !requiredRoles.includes(role)) {
+        throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'You are not authorized');
+    }
+    return Object.assign(Object.assign({}, decoded), { token,
+        role, name: user.name, _id: user._id, following: user.following });
+});
 const verifyToken = (...requiredRoles) => {
     return (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
         var _a;
         const token = (_a = req.headers.authorization) === null || _a === void 0 ? void 0 : _a.split(' ')[1];
-        // check if token is missing
-        if (!token) {
-            throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'You are not authorized');
-        }
-        // check if the token is valid
-        const decoded = jsonwebtoken_1.default.verify(token, config_1.default.access_token_secret);
-        const { email, role } = decoded;
-        // checking if the user is exist
-        const user = yield user_model_1.User.findOne({ email: email });
-        if (!user) {
-            throw new AppError_1.default(http_status_codes_1.StatusCodes.NOT_FOUND, 'This user is not found !!!');
-        }
-        if (requiredRoles.length > 0 && !requiredRoles.includes(role)) {
-            throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'You are not authorized');
-        }
-        req.user = Object.assign(Object.assign({}, decoded), { token, name: user.name, _id: user._id, following: user.following });
+        req.user = yield authenticate(token, requiredRoles);
         next();
     }));
 };
 exports.verifyToken = verifyToken;
 const verifyCookieToken = (...requiredRoles) => {
     return (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-        const token = req.cookies.token;
-        // console.log(token)
-        // check if token is missing
-        if (!token) {
-            throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'You are not authorized');
-        }
-        // check if the token is valid
-        const decoded = jsonwebtoken_1.default.verify(token, config_1.default.access_token_secret);
-        const { email, role } = decoded;
-        // checking if the user is exist
-        const user = yield user_model_1.User.findOne({ email: email });
-        if (!user) {
-            throw new AppError_1.default(http_status_codes_1.StatusCodes.NOT_FOUND, 'This user is not found !');
-        }
-        if (requiredRoles.length > 0 && !requiredRoles.includes(role)) {
-            throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'You are not authorized');
-        }
-        req.user = Object.assign(Object.assign({}, decoded), { token, name: user.name, _id: user._id, following: user.following });
+        req.user = yield authenticate(req.cookies.token, requiredRoles);
         next();
     }));
 };

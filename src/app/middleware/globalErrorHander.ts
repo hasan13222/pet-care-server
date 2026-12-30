@@ -42,7 +42,18 @@ export const globalErrorHandler: ErrorRequestHandler = (
       statusCode = StatusCodes.BAD_REQUEST;
     }
 
-    console.log(err)
+    // MongoDB's own message contains the duplicate value, such as an email.
+    if (err?.code === 11000) {
+      const path = Object.keys(err.keyPattern ?? {})[0] ?? '';
+      message = `This ${path || 'value'} is already in use`;
+      errorSources = [{ path, message }];
+      statusCode = StatusCodes.CONFLICT;
+    }
+
+    if (statusCode >= StatusCodes.INTERNAL_SERVER_ERROR) {
+      // eslint-disable-next-line no-console
+      console.error(err.stack ?? err);
+    }
 
     return res.status(statusCode).json({
       success: false,

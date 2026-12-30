@@ -1,17 +1,20 @@
+import { StatusCodes } from 'http-status-codes';
+import AppError from '../../errors/AppError';
 import { User } from '../user/user.model';
 import { TUser } from './user.interface';
+import { PUBLIC_PROFILE_FIELDS, PUBLIC_USER_FIELDS } from './user.contsts';
 
 const getUserFromDB = async (email: string) => {
   const result = await User.findOne({ email: email }).select('+').populate({path: 'following', select: 'name profile_picture _id'});
   return result;
 };
 const getOtherUserFromDB = async (userId: string) => {
-  const result = await User.findById(userId).select('+').populate({path: 'following', select: 'name profile_picture _id'});
+  const result = await User.findById(userId).select(PUBLIC_PROFILE_FIELDS).populate({path: 'following', select: 'name profile_picture _id'});
   return result;
 };
 
 const getAllUserFromDB = async () => {
-  const result = await User.find().select('+');
+  const result = await User.find().select(PUBLIC_USER_FIELDS);
   return result;
 };
 
@@ -25,25 +28,22 @@ const updateUserIntoDB = async (
   return result;
 };
 
-const followUserIntoDB = async (
-  id: string,
-  payload: Record<string, string>,
-) => {
+const followUserIntoDB = async (id: string, following: string) => {
+  if (String(id) === following) {
+    throw new AppError(StatusCodes.BAD_REQUEST, 'You can not follow yourself');
+  }
   const result = await User.findByIdAndUpdate(
     id,
-    { $addToSet: payload },
+    { $addToSet: { following } },
     { new: true },
   );
   return result;
 };
 
-const unfollowUserIntoDB = async (
-  id: string,
-  payload: Record<string, string>,
-) => {
+const unfollowUserIntoDB = async (id: string, following: string) => {
   const result = await User.findByIdAndUpdate(
     id,
-    { $pull: payload },
+    { $pull: { following } },
     { new: true },
   );
   return result;
@@ -60,7 +60,7 @@ const promoterUserToAdmin = async (id: string) => {
 };
 
 const getUserFollowersFromDB = async (userId: string) => {
-  const result = await User.find({following: {$in: [userId]}})
+  const result = await User.find({following: {$in: [userId]}}).select(PUBLIC_USER_FIELDS);
   return result;
 };
 

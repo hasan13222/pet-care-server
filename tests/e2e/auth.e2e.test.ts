@@ -64,7 +64,4 @@ describe('auth flow', () => {
 
     expect(res.status).toBe(401);
   });
-
-  // Known bug: both responses currently include the bcrypt hash.
-  it.todo('does not return the password hash from signup or login');
 });

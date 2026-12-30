@@ -26,3 +26,10 @@ export interface TPost {
   status?: "active"|"blocked";
   accessUser?: Types.ObjectId[];
 }
+
+export type TPostInteraction = {
+  upvote?: string;
+  downvote?: string;
+  comments?: { _id?: string; comment?: string };
+  replies?: { _id?: string; commentId?: string; reply?: string };
+};

@@ -1,3 +1,4 @@
+import { isValidObjectId } from 'mongoose';
 import { z } from 'zod';
 import { USER_ROLE } from './user.contsts';
 
@@ -29,8 +30,15 @@ const updateUserValidationSchema = z.object({
   }),
 });
 
+const followUserValidationSchema = z.object({
+  body: z.object({
+    following: z.string().refine(isValidObjectId, 'Invalid user id'),
+  }),
+});
+
 export const UserValidations = {
   createUserValidationSchema,
   loginUserValidationSchema,
   updateUserValidationSchema,
+  followUserValidationSchema,
 };

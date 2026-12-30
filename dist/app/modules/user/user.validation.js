@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UserValidations = void 0;
+const mongoose_1 = require("mongoose");
 const zod_1 = require("zod");
 const user_contsts_1 = require("./user.contsts");
 const createUserValidationSchema = zod_1.z.object({
@@ -28,8 +29,14 @@ const updateUserValidationSchema = zod_1.z.object({
         profile_picture: zod_1.z.string().optional()
     }),
 });
+const followUserValidationSchema = zod_1.z.object({
+    body: zod_1.z.object({
+        following: zod_1.z.string().refine(mongoose_1.isValidObjectId, 'Invalid user id'),
+    }),
+});
 exports.UserValidations = {
     createUserValidationSchema,
     loginUserValidationSchema,
     updateUserValidationSchema,
+    followUserValidationSchema,
 };
