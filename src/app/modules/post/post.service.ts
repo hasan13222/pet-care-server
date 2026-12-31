@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { JwtPayload } from 'jsonwebtoken';
-import { FilterQuery, HydratedDocument, UpdateQuery } from 'mongoose';
+import { QueryFilter, HydratedDocument, UpdateQuery } from 'mongoose';
 import AppError from '../../errors/AppError';
 import { sanitizeUserHtml } from '../../utils/sanitizeUserHtml';
 import { USER_ROLE, PUBLIC_USER_FIELDS } from '../user/user.contsts';
@@ -37,7 +37,7 @@ const withSafeDescription = <T extends Partial<TPost>>(payload: T): T =>
 
 const findPosts = async (
   viewer: JwtPayload,
-  filter: FilterQuery<TPost>,
+  filter: QueryFilter<TPost>,
   limit = 0,
 ) => {
   const result = await Post.find(filter)
@@ -91,11 +91,6 @@ const getPostsSummaryFromDB = async () => {
   return { posts, premiumPosts, tips };
 };
 
-// const getSingleFromDB = async (id: string) => {
-//   const result = await Post.findById(id);
-//   return result;
-// };
-
 const checkCanModifyPost = async (id: string, user: JwtPayload) => {
   const post = await Post.findById(id);
   if (!post) {
@@ -111,11 +106,11 @@ const checkCanModifyPost = async (id: string, user: JwtPayload) => {
 
 const updateMatchingPost = async (
   user: JwtPayload,
-  filter: FilterQuery<TPost>,
+  filter: QueryFilter<TPost>,
   update: UpdateQuery<TPost>,
   notFoundMessage = 'Post not found',
 ) => {
-  const result = await Post.findOneAndUpdate(filter, update, { new: true });
+  const result = await Post.findOneAndUpdate(filter, update, { returnDocument: 'after' });
   if (!result) {
     throw new AppError(StatusCodes.NOT_FOUND, notFoundMessage);
   }
@@ -238,7 +233,6 @@ export const PostServices = {
   getAllPostFromDB,
   updatePostIntoDB,
   deletePostFromDB,
-  // getSingleFromDB,
   getMyPostFromDB,
   interactPostIntoDB,
   getUserPostFromDB,

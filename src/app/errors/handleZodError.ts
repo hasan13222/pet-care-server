@@ -4,7 +4,7 @@ import { TErrorSource } from '../interface/error.interface';
 const handleZodError = (error: ZodError): TErrorSource => {
   const errorMessages: TErrorSource = error.issues.map((issue) => {
     return {
-      path: issue?.path[issue.path.length - 1],
+      path: issue.path[issue.path.length - 1] as string | number,
       message: issue.message,
     };
   });

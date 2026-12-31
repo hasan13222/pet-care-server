@@ -52,12 +52,6 @@ const resetPassword = catchAsync(async (req: Request, res: Response) => {
 const login = catchAsync(async (req: Request, res: Response) => {
   const result = await AuthServices.loginAuth(req.body);
   const { token, user, refreshToken } = result;
-  // res.cookie('token', token, {
-  //   secure: config.node_env === 'Production',
-  //   httpOnly: true,
-  //   sameSite: config.node_env === 'Production' ? 'none' : 'lax',
-  //   maxAge: 90 * 24 * 60 * 60 * 1000,
-  // });
   return sendAuthResponse(res, {
     status: StatusCodes.OK,
     token,
@@ -76,11 +70,6 @@ const checkLogin = () => (req: Request, res: Response) => {
 };
 
 const logout = () => (req: Request, res: Response) => {
-  // res.clearCookie('token', {
-  //   secure: config.node_env === 'Production',
-  //   httpOnly: true,
-  //   sameSite: config.node_env === 'Production' ? 'none' : 'lax',
-  // });
   return sendResponse(res, {
     status: StatusCodes.OK,
     message: 'User Logged out successfully',

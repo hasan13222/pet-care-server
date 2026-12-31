@@ -44,17 +44,6 @@ const getAllPosts = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-// const getSinglePost = catchAsync(async (req: Request, res: Response) => {
-//   const PostId = req.params.id;
-//   const result = await PostServices.getSingleFromDB(PostId);
-
-//   sendResponse(res, {
-//     status: StatusCodes.OK,
-//     message: 'Single Post retrieved successfully',
-//     data: result,
-//   });
-// });
-
 const updatePost = catchAsync(async (req: Request, res: Response) => {
   const PostId = req.params.id;
   const result = await PostServices.updatePostIntoDB(PostId, req.user, req.body);
@@ -118,7 +107,6 @@ export const PostControllers = {
   getAllPosts,
   updatePost,
   deletePost,
-  // getSinglePost,
   getMyPosts, 
   interactPost,
   paymentForPremiumPost,
