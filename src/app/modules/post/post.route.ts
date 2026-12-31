@@ -12,6 +12,7 @@ router.post('/', verifyToken(), validateRequest(PostValidations.createPostValida
 router.patch('/:id', verifyToken(), validateRequest(PostValidations.updatePostValidationSchema), PostControllers.updatePost);
 router.patch('/:id/interact', verifyToken(), validateRequest(PostValidations.interactPostValidationSchema), PostControllers.interactPost);
 router.patch('/:id/payment', verifyToken(), PostControllers.paymentForPremiumPost);
+router.patch('/:id/payment/confirm', verifyToken(), PostControllers.confirmPremiumPostPayment);
 router.delete('/:id', verifyToken(), PostControllers.deletePost);
 router.get('/summary/total', PostControllers.getPostsSummary);
 

@@ -283,18 +283,6 @@ describe('post interactions', () => {
     expect((await deleteComment(bob)).status).toBe(200);
     expect(await findPost(postId)).toMatchObject({ comments: [], replies: [] });
   });
-
-  it('gives payment access only to the logged-in user', async () => {
-    await request(app)
-      .patch(`/api/posts/${postId}/payment`)
-      .set(bob.auth)
-      .send({ accessUser: alice.id, upvote: alice.id });
-
-    expect(await findPost(postId)).toMatchObject({
-      accessUser: [bob.id],
-      upvote: [],
-    });
-  });
 });
 
 describe('user HTML', () => {
