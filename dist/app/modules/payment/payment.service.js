@@ -60,7 +60,7 @@ const getPaymentIntent = (postId, user) => __awaiter(void 0, void 0, void 0, fun
         yield payment_model_1.Payment.deleteOne({ _id: existing._id });
     }
     const created = yield createPaymentIntent(postId, user);
-    const saved = yield payment_model_1.Payment.findOneAndUpdate(key, { $setOnInsert: { paymentIntentId: created.id } }, { upsert: true, new: true });
+    const saved = yield payment_model_1.Payment.findOneAndUpdate(key, { $setOnInsert: { paymentIntentId: created.id } }, { upsert: true, returnDocument: 'after' });
     // A simultaneous request may have saved its payment first: use that one.
     return saved.paymentIntentId === created.id
         ? created

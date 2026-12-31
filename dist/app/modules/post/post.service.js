@@ -77,10 +77,6 @@ const getPostsSummaryFromDB = () => __awaiter(void 0, void 0, void 0, function* 
     const tips = yield post_model_1.Post.countDocuments({ category: 'tip' });
     return { posts, premiumPosts, tips };
 });
-// const getSingleFromDB = async (id: string) => {
-//   const result = await Post.findById(id);
-//   return result;
-// };
 const checkCanModifyPost = (id, user) => __awaiter(void 0, void 0, void 0, function* () {
     const post = yield post_model_1.Post.findById(id);
     if (!post) {
@@ -91,7 +87,7 @@ const checkCanModifyPost = (id, user) => __awaiter(void 0, void 0, void 0, funct
     }
 });
 const updateMatchingPost = (user_1, filter_1, update_1, ...args_1) => __awaiter(void 0, [user_1, filter_1, update_1, ...args_1], void 0, function* (user, filter, update, notFoundMessage = 'Post not found') {
-    const result = yield post_model_1.Post.findOneAndUpdate(filter, update, { new: true });
+    const result = yield post_model_1.Post.findOneAndUpdate(filter, update, { returnDocument: 'after' });
     if (!result) {
         throw new AppError_1.default(http_status_codes_1.StatusCodes.NOT_FOUND, notFoundMessage);
     }
@@ -155,7 +151,6 @@ exports.PostServices = {
     getAllPostFromDB,
     updatePostIntoDB,
     deletePostFromDB,
-    // getSingleFromDB,
     getMyPostFromDB,
     interactPostIntoDB,
     getUserPostFromDB,

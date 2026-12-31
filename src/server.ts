@@ -37,5 +37,3 @@ process.on('uncaughtException', () => {
   process.exit(1);
 });
 
-// Promise.reject();
-// console.log(x)

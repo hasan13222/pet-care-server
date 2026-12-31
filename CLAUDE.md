@@ -6,8 +6,8 @@ REST API for a pet-care social network: users sign up, follow each other, publis
 
 - Language / runtime: TypeScript 5 (strict, CommonJS, target ES2016) on Node.js 22 (`engines` in `package.json`; `sanitize-html` needs 22.12 or later)
 - Framework: Express 4
-- Database / ORM: MongoDB with Mongoose 8
-- Validation / auth: Zod 3; JWT (`jsonwebtoken`) access and refresh tokens; `bcrypt`
+- Database / ORM: MongoDB with Mongoose 9
+- Validation / auth: Zod 4; JWT (`jsonwebtoken`) access and refresh tokens; `bcrypt`
 - Integrations: Stripe (premium posts), Nodemailer over Gmail SMTP (password reset), imgbb (image hosting)
 - Tests: Vitest, Supertest, `mongodb-memory-server`
 - Deployment: Vercel, serving the committed `dist/server.js` (`vercel.json`)
@@ -121,7 +121,6 @@ Loaded from `.env` by `src/app/config/index.ts`. There is no `.env.example`.
 - Never read out, log or commit secrets or `.env`. Add new variables through `src/app/config/index.ts`, not `process.env` elsewhere.
 - Vercel can turn off `require()` of ES modules, so a dependency that needs it crashes the server there. `overrides` in `package.json` keeps `htmlparser2` at 10 for this reason, despite the `npm audit` warning about `domutils`.
 - Never edit `dist/` or `package-lock.json` by hand. Vercel serves the committed `dist/`, so a `src/` change is not deployed until `npm run build` is run and `dist/` is committed.
-- Ignore `server-17nov.zip` and `src-old.zip`: they are old source snapshots, not reference code.
 - Ask before adding or upgrading dependencies, changing a Mongoose schema, or changing auth, payment (`src/app/modules/payment`), CORS or `vercel.json`.
 - Ask before destructive actions: deleting data or files, force-pushing, rewriting history.
 - Never run scripts or tests against a production database; `.env` may point to one.

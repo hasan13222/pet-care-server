@@ -23,7 +23,7 @@ const updateUserIntoDB = async (
   payload: Pick<TUser, 'name' | 'address' | 'phone' | 'profile_picture'>,
 ) => {
   const result = await User.findOneAndUpdate({ email: email }, payload, {
-    new: true,
+    returnDocument: 'after',
   });
   return result;
 };
@@ -35,7 +35,7 @@ const followUserIntoDB = async (id: string, following: string) => {
   const result = await User.findByIdAndUpdate(
     id,
     { $addToSet: { following } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   return result;
 };
@@ -44,7 +44,7 @@ const unfollowUserIntoDB = async (id: string, following: string) => {
   const result = await User.findByIdAndUpdate(
     id,
     { $pull: { following } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   return result;
 };

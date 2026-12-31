@@ -47,5 +47,3 @@ process.on('uncaughtException', () => {
     console.log('uncaughtException. shutting down');
     process.exit(1);
 });
-// Promise.reject();
-// console.log(x)

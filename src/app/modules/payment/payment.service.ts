@@ -64,7 +64,7 @@ const getPaymentIntent = async (postId: string, user: JwtPayload) => {
   const saved = await Payment.findOneAndUpdate(
     key,
     { $setOnInsert: { paymentIntentId: created.id } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: 'after' },
   );
   // A simultaneous request may have saved its payment first: use that one.
   return saved.paymentIntentId === created.id

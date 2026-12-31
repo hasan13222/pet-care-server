@@ -31,7 +31,7 @@ const getAllUserFromDB = () => __awaiter(void 0, void 0, void 0, function* () {
 });
 const updateUserIntoDB = (email, payload) => __awaiter(void 0, void 0, void 0, function* () {
     const result = yield user_model_1.User.findOneAndUpdate({ email: email }, payload, {
-        new: true,
+        returnDocument: 'after',
     });
     return result;
 });
@@ -39,11 +39,11 @@ const followUserIntoDB = (id, following) => __awaiter(void 0, void 0, void 0, fu
     if (String(id) === following) {
         throw new AppError_1.default(http_status_codes_1.StatusCodes.BAD_REQUEST, 'You can not follow yourself');
     }
-    const result = yield user_model_1.User.findByIdAndUpdate(id, { $addToSet: { following } }, { new: true });
+    const result = yield user_model_1.User.findByIdAndUpdate(id, { $addToSet: { following } }, { returnDocument: 'after' });
     return result;
 });
 const unfollowUserIntoDB = (id, following) => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield user_model_1.User.findByIdAndUpdate(id, { $pull: { following } }, { new: true });
+    const result = yield user_model_1.User.findByIdAndUpdate(id, { $pull: { following } }, { returnDocument: 'after' });
     return result;
 });
 const deleteUserFromDB = (id) => __awaiter(void 0, void 0, void 0, function* () {
