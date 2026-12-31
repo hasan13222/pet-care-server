@@ -25,14 +25,6 @@ const createPost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, 
 }));
 const getMyPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const result = yield post_service_1.PostServices.getMyPostFromDB(req.user);
-    if (result.length === 0) {
-        return (0, sendResponse_1.sendResponse)(res, {
-            success: false,
-            status: http_status_codes_1.StatusCodes.OK,
-            message: 'No Data found',
-            data: result,
-        });
-    }
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'All Posts retrieved successfully',
@@ -42,14 +34,6 @@ const getMyPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, 
 const getUserPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const userId = req.params.userId;
     const result = yield post_service_1.PostServices.getUserPostFromDB(req.user, userId);
-    if (result.length === 0) {
-        return (0, sendResponse_1.sendResponse)(res, {
-            success: false,
-            status: http_status_codes_1.StatusCodes.NOT_FOUND,
-            message: 'No Data found',
-            data: result,
-        });
-    }
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'All Posts retrieved successfully',
@@ -59,14 +43,6 @@ const getUserPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0
 const getAllPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const limit = Number(req.query.limit);
     const result = yield post_service_1.PostServices.getAllPostFromDB(req.user, limit);
-    if (result.length === 0) {
-        return (0, sendResponse_1.sendResponse)(res, {
-            success: false,
-            status: http_status_codes_1.StatusCodes.NOT_FOUND,
-            message: 'No Data found',
-            data: result,
-        });
-    }
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'All Posts retrieved successfully',

@@ -12,5 +12,9 @@ export default {
   access_token_expires_in: process.env.ACCESS_TOKEN_EXPIRY_TIME,
   refresh_token_expires_in: process.env.REFRESH_TOKEN_EXPIRY_TIME,
   stripe_secret: process.env.STRIPE_SECRET_KEY,
+  smtp_user: process.env.SMTP_USER || 'jamil8305@gmail.com',
   smtp_password: process.env.SMTP_PASSWORD,
+  // The website that password reset links open.
+  client_url:
+    process.env.CLIENT_URL || 'https://pet-care-frontend-brown.vercel.app',
 };

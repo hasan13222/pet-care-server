@@ -12,7 +12,9 @@ const env = {
   REFRESH_TOKEN_SECRET_KEY: 'test-refresh-secret',
   REFRESH_TOKEN_EXPIRY_TIME: '1d',
   STRIPE_SECRET_KEY: 'test-stripe-key',
+  SMTP_USER: 'sender@site.test',
   SMTP_PASSWORD: 'test-smtp-password',
+  CLIENT_URL: 'https://site.test',
 };
 
 export default defineConfig({

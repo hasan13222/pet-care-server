@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
+const newPassword = z
+  .string()
+  .min(4, { message: 'Password must be at least 4 characters' });
+
 const changePasswordValidationSchema = z.object({
   body: z.object({
-    email: z.string().email({ message: 'Invalid email address' }),
     oldPassword: z.string(),
-    newPassword: z.string(),
+    newPassword,
   }),
 });
 
@@ -16,7 +19,8 @@ const forgetPasswordValidationSchema = z.object({
 
 const resetPasswordValidationSchema = z.object({
   body: z.object({
-    newPassword: z.string(),
+    token: z.string(),
+    newPassword,
   }),
 });
 

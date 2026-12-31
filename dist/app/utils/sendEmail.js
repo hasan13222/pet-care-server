@@ -18,19 +18,19 @@ const config_1 = __importDefault(require("../config"));
 const sendEmail = (email, resetLink) => __awaiter(void 0, void 0, void 0, function* () {
     const transporter = nodemailer_1.default.createTransport({
         host: 'smtp.gmail.com',
-        port: 587,
-        secure: config_1.default.node_env === 'Production',
+        port: 465,
+        secure: true,
         auth: {
-            user: 'jamil8305@gmail.com',
+            user: config_1.default.smtp_user,
             pass: config_1.default.smtp_password,
         },
     });
     yield transporter.sendMail({
-        from: 'jamil8305@gmail.com',
+        from: config_1.default.smtp_user,
         to: email,
-        subject: 'Password Change Email',
-        text: 'Password change text',
-        html: `<p>Please go to ${resetLink} to reset your forgotten password.</p>`,
+        subject: 'Reset your password',
+        text: `Open this link to reset your password: ${resetLink}\n\nIt works once and expires in 15 minutes. If you did not ask for it, ignore this email.`,
+        html: `<p><a href="${resetLink}">Reset your password</a></p><p>The link works once and expires in 15 minutes. If you did not ask for it, ignore this email.</p>`,
     });
 });
 exports.sendEmail = sendEmail;

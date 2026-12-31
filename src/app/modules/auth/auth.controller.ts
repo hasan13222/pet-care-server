@@ -4,9 +4,6 @@ import { sendAuthResponse, sendResponse } from '../../utils/sendResponse';
 import { AuthServices } from './auth.services';
 import { StatusCodes } from 'http-status-codes';
 import { HydratedDocument } from 'mongoose';
-// import config from '../../config';
-import  jwt, {JwtPayload } from 'jsonwebtoken';
-import config from '../../config';
 import { TUser } from '../user/user.interface';
 
 // create() and select('+password') both return the hash.
@@ -26,33 +23,29 @@ const signup = catchAsync(async (req: Request, res: Response) => {
 });
 
 const changePassword = catchAsync(async (req: Request, res: Response) => {
-  const result = await AuthServices.changeUserPasswordIntoDB(req.body);
+  await AuthServices.changeUserPasswordIntoDB(req.user._id, req.body);
   return sendResponse(res, {
     status: StatusCodes.OK,
     message: 'Password changed successfully',
-    data: result,
+    data: {},
   });
 });
 
 const forgetPassword = catchAsync(async (req: Request, res: Response) => {
-  const result = await AuthServices.sendLinkToEmail(req.body);
+  await AuthServices.sendLinkToEmail(req.body.email);
   return sendResponse(res, {
     status: StatusCodes.OK,
-    message: 'Password changed successfully',
-    data: result,
+    message: 'Password reset link sent successfully',
+    data: {},
   });
 });
 
 const resetPassword = catchAsync(async (req: Request, res: Response) => {
-  const useremail = req.user.email as string;
-  const result = await AuthServices.setForgottenPasswordIntoDB(
-    useremail,
-    req.body,
-  );
+  await AuthServices.setForgottenPasswordIntoDB(req.body);
   return sendResponse(res, {
     status: StatusCodes.OK,
     message: 'Password changed successfully',
-    data: result,
+    data: {},
   });
 });
 
@@ -95,36 +88,14 @@ const logout = () => (req: Request, res: Response) => {
   });
 };
 
-const refreshToken = () => (req: Request, res: Response) => {
-  const refreshToken = req.headers.cookie?.split('=')[1];
-  
-  const decoded = jwt.verify(
-    refreshToken as string,
-    config.refresh_token_secret as string,
-  ) as JwtPayload;
-
-  if (!decoded) {
-    return sendResponse(res, {
-      status: StatusCodes.FORBIDDEN,
-      message: 'Accress token has been sent successfully',
-      data: null,
-    });
-  }
-  const { email, role } = decoded as JwtPayload;
-  const jwtPayload = {
-    role,
-    email,
-  };
-
-  const token = jwt.sign(jwtPayload, config.access_token_secret as string, {
-    expiresIn: config.access_token_expires_in,
-  });
+const refreshToken = catchAsync(async (req: Request, res: Response) => {
+  const token = await AuthServices.renewAccessToken(req.cookies.refreshToken);
   return sendResponse(res, {
     status: StatusCodes.OK,
-    message: 'Acceess token has been sent successfully',
+    message: 'Access token has been sent successfully',
     data: { token },
   });
-};
+});
 
 export const AuthControllers = {
   signup,

@@ -1,5 +1,6 @@
 import { ErrorRequestHandler, NextFunction } from 'express';
 import { StatusCodes } from 'http-status-codes';
+import { JsonWebTokenError } from 'jsonwebtoken';
 import { ZodError } from 'zod';
 import config from '../config';
 import { TErrorSource } from '../interface/error.interface';
@@ -40,6 +41,13 @@ export const globalErrorHandler: ErrorRequestHandler = (
       errorSources = handleCastError(err);
       message = 'Invalid Id';
       statusCode = StatusCodes.BAD_REQUEST;
+    }
+
+    // Also covers expired tokens: TokenExpiredError extends JsonWebTokenError.
+    if (err instanceof JsonWebTokenError) {
+      message = 'Your session is invalid or has expired';
+      errorSources = [{ path: '', message }];
+      statusCode = StatusCodes.UNAUTHORIZED;
     }
 
     // MongoDB's own message contains the duplicate value, such as an email.

@@ -17,14 +17,6 @@ const createPost = catchAsync(async (req: Request, res: Response) => {
 
 const getMyPosts = catchAsync(async (req: Request, res: Response) => {
   const result = await PostServices.getMyPostFromDB(req.user);
-  if (result.length === 0) {
-    return sendResponse(res, {
-      success: false,
-      status: StatusCodes.OK,
-      message: 'No Data found',
-      data: result,
-    });
-  }
   sendResponse(res, {
     status: StatusCodes.OK,
     message: 'All Posts retrieved successfully',
@@ -35,15 +27,6 @@ const getMyPosts = catchAsync(async (req: Request, res: Response) => {
 const getUserPosts = catchAsync(async (req: Request, res: Response) => {
   const userId = req.params.userId;
   const result = await PostServices.getUserPostFromDB(req.user, userId);
-  if (result.length === 0) {
-    return sendResponse(res, {
-      success: false,
-      status: StatusCodes.NOT_FOUND,
-      message: 'No Data found',
-      data: result,
-    });
-    
-  }
   sendResponse(res, {
     status: StatusCodes.OK,
     message: 'All Posts retrieved successfully',
@@ -54,14 +37,6 @@ const getUserPosts = catchAsync(async (req: Request, res: Response) => {
 const getAllPosts = catchAsync(async (req: Request, res: Response) => {
   const limit = Number(req.query.limit);
   const result = await PostServices.getAllPostFromDB(req.user, limit);
-  if (result.length === 0) {
-    return sendResponse(res, {
-      success: false,
-      status: StatusCodes.NOT_FOUND,
-      message: 'No Data found',
-      data: result,
-    });
-  }
   sendResponse(res, {
     status: StatusCodes.OK,
     message: 'All Posts retrieved successfully',
