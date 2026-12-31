@@ -8,7 +8,7 @@ REST API for a pet-care social network: users sign up, follow each other, publis
 - Framework: Express 4
 - Database / ORM: MongoDB with Mongoose 8
 - Validation / auth: Zod 3; JWT (`jsonwebtoken`) access and refresh tokens; `bcrypt`
-- Integrations: Stripe (premium posts), Nodemailer over Gmail SMTP (password reset)
+- Integrations: Stripe (premium posts), Nodemailer over Gmail SMTP (password reset), imgbb (image hosting)
 - Tests: Vitest, Supertest, `mongodb-memory-server`
 - Deployment: Vercel, serving the committed `dist/server.js` (`vercel.json`)
 - Package manager: npm
@@ -37,7 +37,7 @@ src/server.ts             # connects to MongoDB, then starts listening
 src/app.ts                # CORS allowlist, parsers, /api router, 404 and error handlers
 src/app/config/index.ts   # the only place that reads process.env
 src/app/routes/index.ts   # mounts every module router under /api
-src/app/modules/<name>/   # feature modules: auth, user, post, payment, coupon
+src/app/modules/<name>/   # feature modules: auth, user, post, payment, coupon, upload
 src/app/middleware/       # verifyToken, validateRequest, notFoundHandler, globalErrorHandler
 src/app/errors/           # AppError and converters for Zod/Mongoose errors
 src/app/utils/            # catchAsync, sendResponse, sendEmail
@@ -72,6 +72,8 @@ To add a feature module:
 - **User HTML:** pass post, comment and reply HTML through `sanitizeUserHtml` (`src/app/utils/sanitizeUserHtml.ts`) before saving it.
 - **Premium posts:** return posts only through `toSafePost` (`post.service.ts`), which replaces the content with a preview and sets `isLocked` for viewers who have not paid. Authors, admins and users in `accessUser` see everything.
 - **Payments:** `PATCH /api/posts/:id/payment` starts one, `PATCH /api/posts/:id/payment/confirm` checks it with Stripe and gives access. The `Payment` model keeps one Stripe payment per user and post. Never give access without checking Stripe. The price is in `payment.consts.ts`; the frontend shows it as fixed text.
+- **Feed pages:** `GET /api/posts?limit=10&before=<id of the last post>` returns the next page, newest first (at most 50). Without `limit` it returns every post.
+- **Image uploads:** `POST /api/uploads` takes the image itself as the body (`Content-Type: image/*`, at most 4 MB because of Vercel's body limit), sends it to imgbb and returns `{ url }`. Login required.
 - **Password reset:** the emailed token is signed with the access secret plus the current password hash, so it works once, for 15 minutes, and never as a login.
 - **Passwords:** `password` is `select: 0` in the user model; use `.select('+password')` only to compare it. `User.create()` still returns the hash, so remove it before responding.
 - **Route order:** put fixed paths before parameter paths (`/me` before `/:userId`).
@@ -110,6 +112,7 @@ Loaded from `.env` by `src/app/config/index.ts`. There is no `.env.example`.
 | `STRIPE_SECRET_KEY` | Stripe API key; the client is created when the payment service loads |
 | `SMTP_USER` | Gmail address that sends password reset emails; has a default in the config |
 | `SMTP_PASSWORD` | App password for that Gmail account |
+| `IMGBB_API_KEY` | imgbb API key; image uploads answer 502 without it |
 | `CLIENT_URL` | Website that password reset links open; defaults to the deployed frontend, so set it to `http://localhost:3000` locally |
 
 ## Guardrails

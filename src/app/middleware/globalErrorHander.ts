@@ -50,6 +50,11 @@ export const globalErrorHandler: ErrorRequestHandler = (
       statusCode = StatusCodes.UNAUTHORIZED;
     }
 
+    if (err?.type === 'entity.too.large') {
+      message = 'This is too large to send';
+      errorSources = [{ path: '', message }];
+    }
+
     // MongoDB's own message contains the duplicate value, such as an email.
     if (err?.code === 11000) {
       const path = Object.keys(err.keyPattern ?? {})[0] ?? '';

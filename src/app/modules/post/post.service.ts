@@ -4,6 +4,7 @@ import { FilterQuery, HydratedDocument, UpdateQuery } from 'mongoose';
 import AppError from '../../errors/AppError';
 import { sanitizeUserHtml } from '../../utils/sanitizeUserHtml';
 import { USER_ROLE, PUBLIC_USER_FIELDS } from '../user/user.contsts';
+import { MAX_PAGE_SIZE } from './post.consts';
 import { TPost, TPostInteraction } from './post.interface';
 import { Post } from './post.model';
 import { canReadFullPost, getPreview } from './post.utils';
@@ -51,7 +52,9 @@ const findPosts = async (
       model: 'User',
       select: PUBLIC_USER_FIELDS,
     })
-    .sort('-createdAt')
+    // Newest first. Ids start with the creation time and, unlike dates, are
+    // unique, so a page can start exactly after the last one.
+    .sort('-_id')
     .limit(limit);
   return result.map((post) => toSafePost(post, viewer));
 };
@@ -69,8 +72,17 @@ const getMyPostFromDB = (viewer: JwtPayload) =>
 const getUserPostFromDB = (viewer: JwtPayload, userId: string) =>
   findPosts(viewer, { user: userId });
 
-const getAllPostFromDB = (viewer: JwtPayload, limit: number) =>
-  findPosts(viewer, {}, limit || 0);
+/** `before` is the id of the last post on the previous page. No limit: all posts. */
+const getAllPostFromDB = (
+  viewer: JwtPayload,
+  limit: number,
+  before?: unknown,
+) =>
+  findPosts(
+    viewer,
+    before ? { _id: { $lt: before } } : {},
+    limit > 0 ? Math.min(Math.ceil(limit), MAX_PAGE_SIZE) : 0,
+  );
 
 const getPostsSummaryFromDB = async () => {
   const posts = await Post.estimatedDocumentCount();
