@@ -80,6 +80,14 @@ describe('user data', () => {
     expect(res.body.message).not.toContain('E11000');
   });
 
+  it('requires a login for the user and follower lists', async () => {
+    for (const path of ['/api/users', `/api/users/followers/${alice.id}`]) {
+      const res = await request(app).get(path);
+      expect(res.status).toBe(401);
+      expect(res.body.data).toBeUndefined();
+    }
+  });
+
   it('hides emails and roles of other users', async () => {
     await createPost(alice);
     await request(app)
@@ -88,8 +96,8 @@ describe('user data', () => {
       .send({ following: alice.id });
 
     const responses = await Promise.all([
-      request(app).get('/api/users'),
-      request(app).get(`/api/users/followers/${alice.id}`),
+      request(app).get('/api/users').set(bob.auth),
+      request(app).get(`/api/users/followers/${alice.id}`).set(bob.auth),
       request(app).get(`/api/users/${alice.id}`).set(bob.auth),
       request(app).get('/api/posts').set(bob.auth),
       request(app).get(`/api/posts/${alice.id}`).set(bob.auth),
