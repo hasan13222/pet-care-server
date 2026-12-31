@@ -100,7 +100,7 @@ tests/helpers/fakeStripe.ts                    # fake Stripe; set a payment's st
 
 ## Environment variables
 
-Loaded from `.env` by `src/app/config/index.ts`. There is no `.env.example`.
+Loaded from `.env` by `src/app/config/index.ts`. Copy `.env.example` to `.env` to start, and add every new variable to it.
 
 | Name | Purpose |
 | --- | --- |
