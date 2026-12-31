@@ -30,3 +30,15 @@ const options: sanitizeHtml.IOptions = {
 };
 
 export const sanitizeUserHtml = (html: string) => sanitizeHtml(html, options);
+
+/** Text only, still HTML-escaped. Blocks and line breaks become spaces. */
+export const htmlToText = (html: string) =>
+  sanitizeHtml(
+    html.replace(/<br\s*\/?>|<\/(p|h[1-6]|li|blockquote|pre)>/gi, ' $&'),
+    {
+      allowedTags: [],
+      allowedAttributes: {},
+    },
+  )
+    .replace(/\s+/g, ' ')
+    .trim();

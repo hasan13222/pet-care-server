@@ -8,20 +8,15 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PostControllers = void 0;
 const catchAsync_1 = require("../../utils/catchAsync");
 const sendResponse_1 = require("../../utils/sendResponse");
 const http_status_codes_1 = require("http-status-codes");
 const post_service_1 = require("./post.service");
-const stripe_1 = __importDefault(require("stripe"));
-const config_1 = __importDefault(require("../../config"));
-const stripeinstance = new stripe_1.default(config_1.default.stripe_secret);
+const payment_service_1 = require("../payment/payment.service");
 const createPost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield post_service_1.PostServices.createPostIntoDB(Object.assign(Object.assign({}, req.body), { user: req.user._id }));
+    const result = yield post_service_1.PostServices.createPostIntoDB(req.user, req.body);
     return (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.CREATED,
         message: 'Post Added successfully',
@@ -29,7 +24,7 @@ const createPost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, 
     });
 }));
 const getMyPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield post_service_1.PostServices.getMyPostFromDB(req.user._id);
+    const result = yield post_service_1.PostServices.getMyPostFromDB(req.user);
     if (result.length === 0) {
         return (0, sendResponse_1.sendResponse)(res, {
             success: false,
@@ -46,7 +41,7 @@ const getMyPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, 
 }));
 const getUserPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const userId = req.params.userId;
-    const result = yield post_service_1.PostServices.getUserPostFromDB(userId);
+    const result = yield post_service_1.PostServices.getUserPostFromDB(req.user, userId);
     if (result.length === 0) {
         return (0, sendResponse_1.sendResponse)(res, {
             success: false,
@@ -63,7 +58,7 @@ const getUserPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0
 }));
 const getAllPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const limit = Number(req.query.limit);
-    const result = yield post_service_1.PostServices.getAllPostFromDB(limit);
+    const result = yield post_service_1.PostServices.getAllPostFromDB(req.user, limit);
     if (result.length === 0) {
         return (0, sendResponse_1.sendResponse)(res, {
             success: false,
@@ -99,7 +94,7 @@ const updatePost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, 
 const interactPost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const PostId = req.params.id;
     const queryObj = req.query;
-    const result = yield post_service_1.PostServices.interactPostIntoDB(PostId, req.user._id, req.body, queryObj);
+    const result = yield post_service_1.PostServices.interactPostIntoDB(PostId, req.user, req.body, queryObj);
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'Post updated successfully',
@@ -107,31 +102,19 @@ const interactPost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0
     });
 }));
 const paymentForPremiumPost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const PostId = req.params.id;
-    const paymentIntent = yield stripeinstance.paymentIntents.create({
-        amount: 20,
-        currency: 'usd',
-        payment_method_types: ['card'],
-        description: 'Software development services',
-        shipping: {
-            name: req.user.name,
-            address: {
-                line1: '510 Townsend St',
-                postal_code: '98140',
-                city: 'San Francisco',
-                state: 'CA',
-                country: 'US',
-            },
-        },
-    });
-    const result = yield post_service_1.PostServices.accessUserForPremiumPostIntoDB(PostId, req.user._id);
+    const result = yield payment_service_1.PaymentServices.startPremiumPayment(req.params.id, req.user);
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
-        message: 'Payment done successfully',
-        data: {
-            clientSecret: paymentIntent.client_secret,
-            result
-        },
+        message: result.hasAccess ? 'You already have access to this post' : 'Payment started successfully',
+        data: result,
+    });
+}));
+const confirmPremiumPostPayment = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    const result = yield payment_service_1.PaymentServices.confirmPremiumPayment(req.params.id, req.user);
+    (0, sendResponse_1.sendResponse)(res, {
+        status: http_status_codes_1.StatusCodes.OK,
+        message: 'Payment confirmed successfully',
+        data: result,
     });
 }));
 const deletePost = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -160,6 +143,7 @@ exports.PostControllers = {
     getMyPosts,
     interactPost,
     paymentForPremiumPost,
+    confirmPremiumPostPayment,
     getUserPosts,
     getPostsSummary
 };

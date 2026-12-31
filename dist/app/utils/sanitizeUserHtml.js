@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sanitizeUserHtml = void 0;
+exports.htmlToText = exports.sanitizeUserHtml = void 0;
 const sanitize_html_1 = __importDefault(require("sanitize-html"));
 const COLOR = [/^#[0-9a-f]{3,8}$/i, /^rgba?\([\d\s.,%]+\)$/i, /^[a-z]+$/i];
 // Allows what the post editor (Quill) produces and drops everything else.
@@ -34,3 +34,11 @@ const options = {
 };
 const sanitizeUserHtml = (html) => (0, sanitize_html_1.default)(html, options);
 exports.sanitizeUserHtml = sanitizeUserHtml;
+/** Text only, still HTML-escaped. Blocks and line breaks become spaces. */
+const htmlToText = (html) => (0, sanitize_html_1.default)(html.replace(/<br\s*\/?>|<\/(p|h[1-6]|li|blockquote|pre)>/gi, ' $&'), {
+    allowedTags: [],
+    allowedAttributes: {},
+})
+    .replace(/\s+/g, ' ')
+    .trim();
+exports.htmlToText = htmlToText;

@@ -37,7 +37,7 @@ src/server.ts             # connects to MongoDB, then starts listening
 src/app.ts                # CORS allowlist, parsers, /api router, 404 and error handlers
 src/app/config/index.ts   # the only place that reads process.env
 src/app/routes/index.ts   # mounts every module router under /api
-src/app/modules/<name>/   # feature modules: auth, user, post, coupon
+src/app/modules/<name>/   # feature modules: auth, user, post, payment, coupon
 src/app/middleware/       # verifyToken, validateRequest, notFoundHandler, globalErrorHandler
 src/app/errors/           # AppError and converters for Zod/Mongoose errors
 src/app/utils/            # catchAsync, sendResponse, sendEmail
@@ -53,7 +53,7 @@ To add a feature module:
 1. Create `src/app/modules/<name>/` with `<name>.interface.ts`, `.model.ts`, `.validation.ts`, `.service.ts`, `.controller.ts` and `.route.ts`.
 2. Add its router to the `moduleRouters` array in `src/app/routes/index.ts`.
 
-`auth` has no model; it uses `User` from the `user` module.
+`auth` has no model; it uses `User` from the `user` module. `payment` has no routes; its service is used by the `post` controller.
 
 ## Conventions
 
@@ -70,6 +70,8 @@ To add a feature module:
 - **Roles:** `verifyToken` checks the role stored in the database, not the one in the token.
 - **User data:** select `PUBLIC_USER_FIELDS` or `PUBLIC_PROFILE_FIELDS` (`user.contsts.ts`) when returning other users; never their email or role.
 - **User HTML:** pass post, comment and reply HTML through `sanitizeUserHtml` (`src/app/utils/sanitizeUserHtml.ts`) before saving it.
+- **Premium posts:** return posts only through `toSafePost` (`post.service.ts`), which replaces the content with a preview and sets `isLocked` for viewers who have not paid. Authors, admins and users in `accessUser` see everything.
+- **Payments:** `PATCH /api/posts/:id/payment` starts one, `PATCH /api/posts/:id/payment/confirm` checks it with Stripe and gives access. The `Payment` model keeps one Stripe payment per user and post. Never give access without checking Stripe. The price is in `payment.consts.ts`; the frontend shows it as fixed text.
 - **Passwords:** `password` is `select: 0` in the user model; use `.select('+password')` only to compare it. `User.create()` still returns the hash, so remove it before responding.
 - **Route order:** put fixed paths before parameter paths (`/me` before `/:userId`).
 - **Style:** Prettier with single quotes and semicolons. ESLint warns on `console`; do not add debug logging.
@@ -83,6 +85,7 @@ src/app/modules/auth/auth.services.ts
 tests/unit/modules/auth/auth.services.test.ts  # one unit, dependencies mocked
 tests/e2e/auth.e2e.test.ts                     # full user flow through the running app, with a test database
 tests/helpers/e2e.setup.ts                     # in-memory MongoDB, Stripe and email stubs
+tests/helpers/fakeStripe.ts                    # fake Stripe; set a payment's status from a test
 ```
 
 - **Unit** (`tests/unit/`): logic and edge cases of one unit; fast, no network or database.
@@ -103,7 +106,7 @@ Loaded from `.env` by `src/app/config/index.ts`. There is no `.env.example`.
 | `SALT` | bcrypt salt rounds (a number) |
 | `ACCESS_TOKEN_SECRET_KEY`, `ACCESS_TOKEN_EXPIRY_TIME` | Access token signing and lifetime |
 | `REFRESH_TOKEN_SECRET_KEY`, `REFRESH_TOKEN_EXPIRY_TIME` | Refresh token signing and lifetime |
-| `STRIPE_SECRET_KEY` | Stripe API key; the client is created when the post controller loads |
+| `STRIPE_SECRET_KEY` | Stripe API key; the client is created when the payment service loads |
 | `SMTP_PASSWORD` | Password for the Gmail sender account |
 
 ## Guardrails
@@ -111,7 +114,7 @@ Loaded from `.env` by `src/app/config/index.ts`. There is no `.env.example`.
 - Never read out, log or commit secrets or `.env`. Add new variables through `src/app/config/index.ts`, not `process.env` elsewhere.
 - Never edit `dist/` or `package-lock.json` by hand. Vercel serves the committed `dist/`, so a `src/` change is not deployed until `npm run build` is run and `dist/` is committed.
 - Ignore `server-17nov.zip` and `src-old.zip`: they are old source snapshots, not reference code.
-- Ask before adding or upgrading dependencies, changing a Mongoose schema, or changing auth, payment (`paymentForPremiumPost`), CORS or `vercel.json`.
+- Ask before adding or upgrading dependencies, changing a Mongoose schema, or changing auth, payment (`src/app/modules/payment`), CORS or `vercel.json`.
 - Ask before destructive actions: deleting data or files, force-pushing, rewriting history.
 - Never run scripts or tests against a production database; `.env` may point to one.
 - Never commit or push without the user's explicit permission; permission covers only that commit or push, not later ones.
