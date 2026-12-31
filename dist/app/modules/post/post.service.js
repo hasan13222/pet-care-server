@@ -17,6 +17,7 @@ const http_status_codes_1 = require("http-status-codes");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const sanitizeUserHtml_1 = require("../../utils/sanitizeUserHtml");
 const user_contsts_1 = require("../user/user.contsts");
+const post_consts_1 = require("./post.consts");
 const post_model_1 = require("./post.model");
 const post_utils_1 = require("./post.utils");
 // Every post in a response goes through here. It hides premium content from
@@ -56,7 +57,9 @@ const findPosts = (viewer_1, filter_1, ...args_1) => __awaiter(void 0, [viewer_1
         model: 'User',
         select: user_contsts_1.PUBLIC_USER_FIELDS,
     })
-        .sort('-createdAt')
+        // Newest first. Ids start with the creation time and, unlike dates, are
+        // unique, so a page can start exactly after the last one.
+        .sort('-_id')
         .limit(limit);
     return result.map((post) => toSafePost(post, viewer));
 });
@@ -66,7 +69,8 @@ const createPostIntoDB = (user, payload) => __awaiter(void 0, void 0, void 0, fu
 });
 const getMyPostFromDB = (viewer) => findPosts(viewer, { user: viewer._id });
 const getUserPostFromDB = (viewer, userId) => findPosts(viewer, { user: userId });
-const getAllPostFromDB = (viewer, limit) => findPosts(viewer, {}, limit || 0);
+/** `before` is the id of the last post on the previous page. No limit: all posts. */
+const getAllPostFromDB = (viewer, limit, before) => findPosts(viewer, before ? { _id: { $lt: before } } : {}, limit > 0 ? Math.min(Math.ceil(limit), post_consts_1.MAX_PAGE_SIZE) : 0);
 const getPostsSummaryFromDB = () => __awaiter(void 0, void 0, void 0, function* () {
     const posts = yield post_model_1.Post.estimatedDocumentCount();
     const premiumPosts = yield post_model_1.Post.countDocuments({ type: 'premium' });

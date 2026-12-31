@@ -3,6 +3,7 @@ import { AuthRoutes } from '../modules/auth/auth.route';
 import { UserRoutes } from '../modules/user/user.route';
 import { CouponRoutes } from '../modules/coupon/coupon.route';
 import { PostRoutes } from '../modules/post/post.route';
+import { UploadRoutes } from '../modules/upload/upload.route';
 const router = express.Router();
 
 const moduleRouters = [
@@ -21,6 +22,10 @@ const moduleRouters = [
   {
     path: '/coupons',
     routes: CouponRoutes,
+  },
+  {
+    path: '/uploads',
+    routes: UploadRoutes,
   },
 ];
 

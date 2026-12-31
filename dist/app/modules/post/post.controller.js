@@ -41,8 +41,8 @@ const getUserPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0
     });
 }));
 const getAllPosts = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const limit = Number(req.query.limit);
-    const result = yield post_service_1.PostServices.getAllPostFromDB(req.user, limit);
+    const { limit, before } = req.query;
+    const result = yield post_service_1.PostServices.getAllPostFromDB(req.user, Number(limit), before);
     (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'All Posts retrieved successfully',

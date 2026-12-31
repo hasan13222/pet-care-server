@@ -8,6 +8,7 @@ const auth_route_1 = require("../modules/auth/auth.route");
 const user_route_1 = require("../modules/user/user.route");
 const coupon_route_1 = require("../modules/coupon/coupon.route");
 const post_route_1 = require("../modules/post/post.route");
+const upload_route_1 = require("../modules/upload/upload.route");
 const router = express_1.default.Router();
 const moduleRouters = [
     {
@@ -25,6 +26,10 @@ const moduleRouters = [
     {
         path: '/coupons',
         routes: coupon_route_1.CouponRoutes,
+    },
+    {
+        path: '/uploads',
+        routes: upload_route_1.UploadRoutes,
     },
 ];
 moduleRouters.forEach((route) => {
