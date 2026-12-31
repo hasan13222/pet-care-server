@@ -28,6 +28,7 @@ REST API for a pet-care social network: users sign up, follow each other, publis
 | Test (unit) | `npm run test:unit` |
 | Test (e2e) | `npm run test:e2e` (`npm ci` downloads a MongoDB binary, slow on a poor connection) |
 | Test (single file) | `npx vitest run tests/e2e/auth.e2e.test.ts` |
+| Check that the build starts on Vercel | `npm run test:startup` (after `npm run build`) |
 | Type-check tests | `npm run test:types` (Vitest does not report type errors) |
 
 ## Project structure
@@ -118,6 +119,7 @@ Loaded from `.env` by `src/app/config/index.ts`. There is no `.env.example`.
 ## Guardrails
 
 - Never read out, log or commit secrets or `.env`. Add new variables through `src/app/config/index.ts`, not `process.env` elsewhere.
+- Vercel can turn off `require()` of ES modules, so a dependency that needs it crashes the server there. `overrides` in `package.json` keeps `htmlparser2` at 10 for this reason, despite the `npm audit` warning about `domutils`.
 - Never edit `dist/` or `package-lock.json` by hand. Vercel serves the committed `dist/`, so a `src/` change is not deployed until `npm run build` is run and `dist/` is committed.
 - Ask before adding or upgrading dependencies, changing a Mongoose schema, or changing auth, payment (`src/app/modules/payment`), CORS or `vercel.json`.
 - Ask before destructive actions: deleting data or files, force-pushing, rewriting history.
