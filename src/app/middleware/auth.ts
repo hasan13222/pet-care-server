@@ -5,6 +5,7 @@ import { StatusCodes } from 'http-status-codes';
 import jwt, { JwtPayload } from 'jsonwebtoken';
 import config from '../config';
 import { User } from '../modules/user/user.model';
+import { isCurrentSession } from '../modules/auth/auth.utils';
 import { TUserRole } from '../modules/user/user.interface';
 
 const authenticate = async (
@@ -22,8 +23,10 @@ const authenticate = async (
   ) as JwtPayload;
 
   // checking if the user is exist
-  const user = await User.findOne({ email: decoded.email });
-  if (!user) {
+  const user = await User.findOne({ email: decoded.email }).select(
+    '+sessionVersion',
+  );
+  if (!user || !isCurrentSession(decoded, user)) {
     throw new AppError(StatusCodes.UNAUTHORIZED, 'You are not authorized');
   }
 

@@ -1,3 +1,4 @@
+import bcrypt from 'bcrypt';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import app from '../../src/app';
@@ -49,6 +50,18 @@ describe('auth flow', () => {
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
     expect(res.body.errorSources[0].path).toBe('email');
+  });
+
+  it('refuses a short password for a new account', async () => {
+    const res = await signup({ ...newUser, password: '7-chars' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.errorSources[0].message).toMatch(/at least 8 characters/);
+  });
+
+  it('still accepts a short password that an account already has', async () => {
+    await User.create({ ...newUser, password: await bcrypt.hash('abc', 4) });
+    expect((await login('abc')).status).toBe(200);
   });
 
   it('rejects a wrong password', async () => {

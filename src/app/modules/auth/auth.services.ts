@@ -7,23 +7,49 @@ import { StatusCodes } from 'http-status-codes';
 import jwt, { JwtPayload } from 'jsonwebtoken';
 import { isValidObjectId } from 'mongoose';
 import { TChangePassword, TResetPassword } from './auth.interface';
+import { isCurrentSession } from './auth.utils';
 import { sendEmail } from '../../utils/sendEmail';
 
 const RESET_TOKEN_LIFETIME = '15m';
 
-const createAccessToken = (user: Pick<TUser, 'email' | 'role'>) =>
-  jwt.sign(
-    { role: user.role, email: user.email },
-    config.access_token_secret as string,
-    { expiresIn: config.access_token_expires_in },
-  );
+type TTokenUser = Pick<TUser, 'email' | 'role' | 'sessionVersion'>;
 
+const getTokenPayload = (user: TTokenUser) => ({
+  role: user.role,
+  email: user.email,
+  sessionVersion: user.sessionVersion ?? 0,
+});
+
+const createAccessToken = (user: TTokenUser) =>
+  jwt.sign(getTokenPayload(user), config.access_token_secret as string, {
+    expiresIn: config.access_token_expires_in,
+  });
+
+/** `user` needs its `sessionVersion`, which queries leave out by default. */
+const createSession = (user: TTokenUser) => ({
+  token: createAccessToken(user),
+  refreshToken: jwt.sign(
+    getTokenPayload(user),
+    config.refresh_token_secret as string,
+    { expiresIn: config.refresh_token_expires_in },
+  ),
+});
+
+/** Also ends every session of the user. */
 const savePassword = async (userId: unknown, newPassword: string) => {
   const password = await bcrypt.hash(
     newPassword,
     Number(config.bcrypt_salt_rounds),
   );
-  await User.findByIdAndUpdate(userId, { password });
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { password }, $inc: { sessionVersion: 1 } },
+    { returnDocument: 'after' },
+  ).select('+sessionVersion');
+  if (!user) {
+    throw new AppError(StatusCodes.NOT_FOUND, 'User not found');
+  }
+  return user;
 };
 
 const changeUserPasswordIntoDB = async (
@@ -43,7 +69,7 @@ const changeUserPasswordIntoDB = async (
     throw new AppError(StatusCodes.BAD_REQUEST, 'Old Password not matched');
   }
 
-  await savePassword(user._id, payload.newPassword);
+  return createSession(await savePassword(user._id, payload.newPassword));
 };
 
 // The current password hash is part of the secret, so a link stops working once
@@ -102,20 +128,22 @@ const setForgottenPasswordIntoDB = async (payload: TResetPassword) => {
     throw invalidLink;
   }
 
-  await savePassword(user._id, payload.newPassword);
+  return savePassword(user._id, payload.newPassword);
 };
 
 const renewAccessToken = async (refreshToken: string | undefined) => {
   if (!refreshToken) {
     throw new AppError(StatusCodes.UNAUTHORIZED, 'You are not authorized');
   }
-  const { email } = jwt.verify(
+  const decoded = jwt.verify(
     refreshToken,
     config.refresh_token_secret as string,
   ) as JwtPayload;
 
-  const user = await User.findOne({ email });
-  if (!user) {
+  const user = await User.findOne({ email: decoded.email }).select(
+    '+sessionVersion',
+  );
+  if (!user || !isCurrentSession(decoded, user)) {
     throw new AppError(StatusCodes.UNAUTHORIZED, 'You are not authorized');
   }
   return createAccessToken(user);
@@ -135,7 +163,9 @@ const createUserIntoDB = async (payload: TUser) => {
 
 const loginAuth = async (payload: TUserLoginDetails) => {
   //  check if user exists
-  const user = await User.findOne({ email: payload.email }).select('+password');
+  const user = await User.findOne({ email: payload.email }).select(
+    '+password +sessionVersion',
+  );
   if (!user) {
     throw new AppError(StatusCodes.NOT_FOUND, 'User not found');
   }
@@ -148,15 +178,7 @@ const loginAuth = async (payload: TUserLoginDetails) => {
     throw new AppError(StatusCodes.BAD_REQUEST, 'Password not matched');
   }
 
-  const jwtPayload = {
-    role: user.role,
-    email: user.email,
-  };
-
-  const token = createAccessToken(user);
-  const refreshToken = jwt.sign(jwtPayload, config.refresh_token_secret as string, {expiresIn: config.refresh_token_expires_in});
-
-  return { user, token, refreshToken };
+  return { user, ...createSession(user) };
 };
 
 export const AuthServices = {

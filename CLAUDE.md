@@ -4,7 +4,7 @@ REST API for a pet-care social network: users sign up, follow each other, publis
 
 ## Tech stack
 
-- Language / runtime: TypeScript 5 (strict, CommonJS, target ES2016) on Node.js 22 (`engines` in `package.json`; `sanitize-html` needs 22.12 or later)
+- Language / runtime: TypeScript 5 (strict, CommonJS, target ES2016) on Node.js 22 (`engines` in `package.json`)
 - Framework: Express 4
 - Database / ORM: MongoDB with Mongoose 9
 - Validation / auth: Zod 4; JWT (`jsonwebtoken`) access and refresh tokens; `bcrypt`
@@ -38,8 +38,8 @@ src/server.ts             # connects to MongoDB, then starts listening
 src/app.ts                # CORS allowlist, parsers, /api router, 404 and error handlers
 src/app/config/index.ts   # the only place that reads process.env
 src/app/routes/index.ts   # mounts every module router under /api
-src/app/modules/<name>/   # feature modules: auth, user, post, payment, coupon, upload
-src/app/middleware/       # verifyToken, validateRequest, notFoundHandler, globalErrorHandler
+src/app/modules/<name>/   # feature modules: auth, user, post, payment, coupon, upload, rateLimit
+src/app/middleware/       # verifyToken, validateRequest, limitRate, notFoundHandler, globalErrorHandler
 src/app/errors/           # AppError and converters for Zod/Mongoose errors
 src/app/utils/            # catchAsync, sendResponse, sendEmail
 src/app/interface/        # shared types; index.d.ts adds req.user to Express
@@ -54,7 +54,7 @@ To add a feature module:
 1. Create `src/app/modules/<name>/` with `<name>.interface.ts`, `.model.ts`, `.validation.ts`, `.service.ts`, `.controller.ts` and `.route.ts`.
 2. Add its router to the `moduleRouters` array in `src/app/routes/index.ts`.
 
-`auth` has no model; it uses `User` from the `user` module. `payment` has no routes; its service is used by the `post` controller.
+`auth` has no model; it uses `User` from the `user` module. `payment` has no routes; its service is used by the `post` controller. `rateLimit` has none either; the `limitRate` middleware uses it.
 
 ## Conventions
 
@@ -64,19 +64,22 @@ To add a feature module:
 - **Constants:** enum-like values are `as const` objects (`USER_ROLE`, `POST_TYPE`), with types derived by `keyof typeof`.
 - **Routes** only wire middleware and controllers. **Controllers** read the request, call a service and send the response. **Services** hold logic and database access and never touch `req` or `res`.
 - **Async controllers** are wrapped in `catchAsync` (`src/app/utils/catchAsync.ts`). Some are factories that the route must call, such as `UserControllers.promoteUser()` and `AuthControllers.logout()`; check before wiring.
-- **Responses** go through `sendResponse` (`src/app/utils/sendResponse.ts`): `{ success, statusCode, message, data }`. Login uses `sendAuthResponse`, which adds `token` and `refreshToken`. `sendResponse` always sends `success: true`, and replaces the message with "Data not Found" for `null` or an empty array.
+- **Responses** go through `sendResponse` (`src/app/utils/sendResponse.ts`): `{ success, statusCode, message, data }`. Login and change-password use `sendAuthResponse`, which adds `token` and `refreshToken`. `sendResponse` always sends `success: true`, and replaces the message with "Data not Found" for `null` or an empty array.
 - **Errors:** throw `new AppError(StatusCodes.X, 'message')` (`src/app/errors/AppError.ts`). The error response is `{ success: false, message, errorSources, stack }`.
 - **Validation:** Zod schemas wrap fields in `z.object({ body: z.object({...}) })`. `validateRequest` replaces `req.body` with the parsed result, so fields missing from the schema are dropped before the controller. It does not check params or query.
 - **Auth:** `verifyToken()` allows any logged-in user, `verifyToken('admin')` only admins. It reads `Authorization: Bearer <token>` and sets `req.user` (`_id`, `email`, `role`, `name`, `following`, `token`).
 - **Roles:** `verifyToken` checks the role stored in the database, not the one in the token.
-- **User data:** select `PUBLIC_USER_FIELDS` or `PUBLIC_PROFILE_FIELDS` (`user.contsts.ts`) when returning other users; never their email or role.
-- **User HTML:** pass post, comment and reply HTML through `sanitizeUserHtml` (`src/app/utils/sanitizeUserHtml.ts`) before saving it.
-- **Premium posts:** return posts only through `toSafePost` (`post.service.ts`), which replaces the content with a preview and sets `isLocked` for viewers who have not paid. Authors, admins and users in `accessUser` see everything.
+- **User data:** select `PUBLIC_USER_FIELDS` or `PUBLIC_PROFILE_FIELDS` (`user.contsts.ts`) when returning other users; never their email, role, phone or address.
+- **User HTML:** pass post, comment and reply HTML through `sanitizeUserHtml` (`src/app/utils/sanitizeUserHtml.ts`) before saving it. It uses `xss` with our own allow list, plus limits on spaces per tag and on nesting: without them one post can block the server for minutes.
+- **Premium posts:** return posts only through `toSafePost` (`post.service.ts`), which replaces the content with a preview and sets `isLocked` for viewers who have not paid. Authors, admins and users in `accessUser` see everything. `accessUser` itself is never sent.
+- **Blocked posts:** add `visibleTo(viewer)` (`post.utils.ts`) to post queries, so only the author and admins see them. Only admins change `status`.
 - **Payments:** `PATCH /api/posts/:id/payment` starts one, `PATCH /api/posts/:id/payment/confirm` checks it with Stripe and gives access. The `Payment` model keeps one Stripe payment per user and post. Never give access without checking Stripe. The price is in `payment.consts.ts`; the frontend shows it as fixed text.
-- **Feed pages:** `GET /api/posts?limit=10&before=<id of the last post>` returns the next page, newest first (at most 50). Without `limit` it returns every post.
+- **Feed pages:** `GET /api/posts?limit=10&before=<id of the last post>` returns the next page, newest first (at most 50, and 10 without a usable `limit`).
 - **Image uploads:** `POST /api/uploads` takes the image itself as the body (`Content-Type: image/*`, at most 4 MB because of Vercel's body limit), sends it to imgbb and returns `{ url }`. Login required.
+- **Sessions:** a changed or reset password raises the user's `sessionVersion`, which ends every session with an older one. Change-password returns new tokens for the current session. Select `+sessionVersion` before creating or checking a token.
+- **Rate limits:** `limitRate(name, getAccount)` counts attempts in MongoDB, because Vercel instances share no memory. The limits are in `rateLimit.consts.ts`: login (failures only), reset emails and uploads. Count per account, not per IP: the website calls the API from its own server.
 - **Password reset:** the emailed token is signed with the access secret plus the current password hash, so it works once, for 15 minutes, and never as a login.
-- **Passwords:** `password` is `select: 0` in the user model; use `.select('+password')` only to compare it. `User.create()` still returns the hash, so remove it before responding.
+- **Passwords:** `password` is `select: 0` in the user model; use `.select('+password')` only to compare it. `User.create()` still returns the hash, so remove it before responding. Use `newPasswordSchema` (at least 8 characters) for passwords being set, never for logins: older accounts have shorter ones.
 - **Route order:** put fixed paths before parameter paths (`/me` before `/:userId`).
 - **Style:** Prettier with single quotes and semicolons. ESLint warns on `console`; do not add debug logging.
 
@@ -119,7 +122,7 @@ Loaded from `.env` by `src/app/config/index.ts`. Copy `.env.example` to `.env` t
 ## Guardrails
 
 - Never read out, log or commit secrets or `.env`. Add new variables through `src/app/config/index.ts`, not `process.env` elsewhere.
-- Vercel can turn off `require()` of ES modules, so a dependency that needs it crashes the server there. `overrides` in `package.json` keeps `htmlparser2` at 10 for this reason, despite the `npm audit` warning about `domutils`.
+- Vercel can turn off `require()` of ES modules, so a dependency that needs it crashes the server there. After changing one, run `npm run build && npm run test:startup`.
 - Never edit `dist/` or `package-lock.json` by hand, and never commit `dist/`.
 - Ask before adding or upgrading dependencies, changing a Mongoose schema, or changing auth, payment (`src/app/modules/payment`), CORS or `vercel.json`.
 - Ask before destructive actions: deleting data or files, force-pushing, rewriting history.
@@ -127,6 +130,6 @@ Loaded from `.env` by `src/app/config/index.ts`. Copy `.env.example` to `.env` t
 - Never commit or push without the user's explicit permission; permission covers only that commit or push, not later ones.
 - Never merge branches or pull requests; leave merging to the user.
 - Keep changes to the task; no unrelated refactors or file renames.
-- Validate external input, and never return passwords, tokens (outside the login and refresh endpoints) or stack traces to clients.
+- Validate external input, and never return passwords, tokens (outside the login, refresh and change-password endpoints) or stack traces to clients.
 - Do not pass `req.body` straight into a Mongoose update in new code; pick the allowed fields. For user-owned data, check ownership against `req.user._id`.
 - Before calling work done, run `npm run lint`, `npx tsc --noEmit`, `npm run test:types` and `npm test`, and report failures honestly.

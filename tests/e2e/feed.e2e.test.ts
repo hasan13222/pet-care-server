@@ -1,8 +1,10 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import app from '../../src/app';
+import { Post } from '../../src/app/modules/post/post.model';
 
 let auth: { Authorization: string };
+let userId: string;
 
 const post = (description: string) =>
   request(app)
@@ -21,12 +23,13 @@ const getPage = async (query: object) => {
 };
 
 beforeEach(async () => {
-  const user = { email: 'alice@example.com', password: 'secret' };
+  const user = { email: 'alice@example.com', password: 'correct-password' };
   await request(app)
     .post('/api/auth/signup')
     .send({ name: 'alice', ...user });
   const { body } = await request(app).post('/api/auth/login').send(user);
   auth = { Authorization: `Bearer ${body.token}` };
+  userId = body.data._id;
   for (const text of ['1', '2', '3', '4', '5']) await post(text);
 });
 
@@ -44,10 +47,14 @@ describe('feed pages', () => {
     expect(end).toMatchObject({ status: 200, texts: [] });
   });
 
-  it.each([{}, { limit: 'x' }, { limit: -1 }])(
-    'returns every post without a usable limit: %o',
+  it.each([{}, { limit: 'x' }, { limit: -1 }, { limit: 0 }, { limit: 1000 }])(
+    'never returns every post: %o',
     async (query) => {
-      expect((await getPage(query)).texts).toHaveLength(5);
+      await Post.insertMany(
+        Array.from({ length: 60 }, () => ({ user: userId, category: 'tip' })),
+      );
+      const size = query.limit === 1000 ? 50 : 10;
+      expect((await getPage(query)).texts).toHaveLength(size);
     },
   );
 

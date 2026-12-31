@@ -1,12 +1,17 @@
 import { isValidObjectId } from 'mongoose';
 import { z } from 'zod';
-import { USER_ROLE } from './user.contsts';
+import { MIN_PASSWORD_LENGTH, USER_ROLE } from './user.contsts';
+
+// Only for passwords that are being set. Logins accept older, shorter ones.
+export const newPasswordSchema = z.string().min(MIN_PASSWORD_LENGTH, {
+  message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+});
 
 const createUserValidationSchema = z.object({
   body: z.object({
     name: z.string(),
     email: z.string().email({ message: 'Invalid email address' }),
-    password: z.string(),
+    password: newPasswordSchema,
     phone: z.string().optional(),
     address: z.string().optional(),
     profile_picture: z.string().optional(),

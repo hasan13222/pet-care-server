@@ -16,7 +16,7 @@ const upload = (body: Buffer, type = 'image/png') =>
     .send(body);
 
 beforeEach(async () => {
-  const user = { email: 'alice@example.com', password: 'secret' };
+  const user = { email: 'alice@example.com', password: 'correct-password' };
   await request(app)
     .post('/api/auth/signup')
     .send({ name: 'alice', ...user });

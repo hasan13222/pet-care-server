@@ -35,7 +35,12 @@ const userSchema = new Schema<TUser>(
     following: {
       type: [Schema.Types.ObjectId],
       ref: 'User'
-    }
+    },
+    // Raised by every new password; see auth.utils.ts.
+    sessionVersion: {
+      type: Number,
+      select: 0,
+    },
   },
   {
     timestamps: true,

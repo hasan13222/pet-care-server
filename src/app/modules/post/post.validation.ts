@@ -8,7 +8,6 @@ const createPostValidationSchema = z.object({
     image_attachments: z.array(z.string()).optional(),
     type: z.nativeEnum(POST_TYPE).optional(),
     category: z.nativeEnum(POST_CATEGORY),
-    status: z.enum(['active', 'blocked']).optional(),
   }),
 });
 
