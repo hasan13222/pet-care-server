@@ -104,7 +104,7 @@ Loaded from `.env` by `src/app/config/index.ts`. Copy `.env.example` to `.env` t
 
 | Name | Purpose |
 | --- | --- |
-| `PORT` | HTTP port (the Thunder Client collection uses 5000) |
+| `PORT` | HTTP port |
 | `DB_URL` | MongoDB connection string |
 | `NODE_ENV` | Capitalized: `Development` exposes error stacks |
 | `SALT` | bcrypt salt rounds (a number) |
