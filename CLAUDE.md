@@ -10,7 +10,7 @@ REST API for a pet-care social network: users sign up, follow each other, publis
 - Validation / auth: Zod 4; JWT (`jsonwebtoken`) access and refresh tokens; `bcrypt`
 - Integrations: Stripe (premium posts), Nodemailer over Gmail SMTP (password reset), imgbb (image hosting)
 - Tests: Vitest, Supertest, `mongodb-memory-server`
-- Deployment: Vercel, serving the committed `dist/server.js` (`vercel.json`)
+- Deployment: Vercel, which compiles `src/server.ts` itself (`vercel.json`)
 - Package manager: npm
 
 ## Commands
@@ -19,7 +19,7 @@ REST API for a pet-care social network: users sign up, follow each other, publis
 | --- | --- |
 | Install | `npm ci` |
 | Dev server | `npm run start:dev` (transpile-only: does not report type errors) |
-| Build / type-check | `npm run build` (writes to `dist/`) |
+| Build / type-check | `npm run build` (writes to `dist/`, which git ignores) |
 | Type-check only | `npx tsc --noEmit` |
 | Run the build | `npm start` |
 | Lint | `npm run lint` (`npm run lint:fix` to fix) |
@@ -44,7 +44,7 @@ src/app/errors/           # AppError and converters for Zod/Mongoose errors
 src/app/utils/            # catchAsync, sendResponse, sendEmail
 src/app/interface/        # shared types; index.d.ts adds req.user to Express
 tests/                    # all tests; see Testing
-dist/                     # committed build output, used by Vercel
+dist/                     # local build output for `npm start`; ignored by git and Vercel
 ```
 
 Request flow: route → `verifyToken(...roles)` → `validateRequest(schema)` → controller → service → Mongoose model. Errors go to `globalErrorHandler`.
@@ -120,7 +120,7 @@ Loaded from `.env` by `src/app/config/index.ts`. There is no `.env.example`.
 
 - Never read out, log or commit secrets or `.env`. Add new variables through `src/app/config/index.ts`, not `process.env` elsewhere.
 - Vercel can turn off `require()` of ES modules, so a dependency that needs it crashes the server there. `overrides` in `package.json` keeps `htmlparser2` at 10 for this reason, despite the `npm audit` warning about `domutils`.
-- Never edit `dist/` or `package-lock.json` by hand. Vercel serves the committed `dist/`, so a `src/` change is not deployed until `npm run build` is run and `dist/` is committed.
+- Never edit `dist/` or `package-lock.json` by hand, and never commit `dist/`.
 - Ask before adding or upgrading dependencies, changing a Mongoose schema, or changing auth, payment (`src/app/modules/payment`), CORS or `vercel.json`.
 - Ask before destructive actions: deleting data or files, force-pushing, rewriting history.
 - Never run scripts or tests against a production database; `.env` may point to one.
