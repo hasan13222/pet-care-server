@@ -53,7 +53,7 @@
             "headers": [
                 {
                     "name": "Authorization",
-                    "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoidXNlciIsImVtYWlsIjoidGVzdEBlbWFpbC5jb20iLCJpYXQiOjE3Mjc5NDE0MTd9.C2UaMzvbS4WKUMwB2N5sKHVHP5ALk7_NyFioZ3rmCDk"
+                    "value": "Bearer "
                 }
             ],
             "body": {
@@ -75,7 +75,7 @@
             "headers": [
                 {
                     "name": "Authorization",
-                    "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoidXNlciIsImVtYWlsIjoidGVzdEBlbWFpbC5jb20iLCJpYXQiOjE3Mjc5NDE0MTd9.C2UaMzvbS4WKUMwB2N5sKHVHP5ALk7_NyFioZ3rmCDk"
+                    "value": "Bearer "
                 }
             ],
             "body": {
