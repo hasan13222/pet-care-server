@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.globalErrorHandler = void 0;
 const http_status_codes_1 = require("http-status-codes");
+const jsonwebtoken_1 = require("jsonwebtoken");
 const zod_1 = require("zod");
 const config_1 = __importDefault(require("../config"));
 const handleZodError_1 = __importDefault(require("../errors/handleZodError"));
@@ -35,6 +36,12 @@ const globalErrorHandler = (err, req, res, next) => {
             errorSources = (0, handleCastError_1.default)(err);
             message = 'Invalid Id';
             statusCode = http_status_codes_1.StatusCodes.BAD_REQUEST;
+        }
+        // Also covers expired tokens: TokenExpiredError extends JsonWebTokenError.
+        if (err instanceof jsonwebtoken_1.JsonWebTokenError) {
+            message = 'Your session is invalid or has expired';
+            errorSources = [{ path: '', message }];
+            statusCode = http_status_codes_1.StatusCodes.UNAUTHORIZED;
         }
         // MongoDB's own message contains the duplicate value, such as an email.
         if ((err === null || err === void 0 ? void 0 : err.code) === 11000) {

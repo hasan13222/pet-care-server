@@ -24,7 +24,7 @@ const authenticate = async (
   // checking if the user is exist
   const user = await User.findOne({ email: decoded.email });
   if (!user) {
-    throw new AppError(StatusCodes.NOT_FOUND, 'This user is not found !!!');
+    throw new AppError(StatusCodes.UNAUTHORIZED, 'You are not authorized');
   }
 
   // Use the stored role: the one in the token may be out of date.

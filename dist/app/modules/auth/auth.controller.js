@@ -8,18 +8,12 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthControllers = void 0;
 const catchAsync_1 = require("../../utils/catchAsync");
 const sendResponse_1 = require("../../utils/sendResponse");
 const auth_services_1 = require("./auth.services");
 const http_status_codes_1 = require("http-status-codes");
-// import config from '../../config';
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
-const config_1 = __importDefault(require("../../config"));
 // create() and select('+password') both return the hash.
 const withoutPassword = (user) => {
     const data = user.toObject();
@@ -35,28 +29,27 @@ const signup = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void
     });
 }));
 const changePassword = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield auth_services_1.AuthServices.changeUserPasswordIntoDB(req.body);
+    yield auth_services_1.AuthServices.changeUserPasswordIntoDB(req.user._id, req.body);
     return (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'Password changed successfully',
-        data: result,
+        data: {},
     });
 }));
 const forgetPassword = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const result = yield auth_services_1.AuthServices.sendLinkToEmail(req.body);
+    yield auth_services_1.AuthServices.sendLinkToEmail(req.body.email);
     return (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
-        message: 'Password changed successfully',
-        data: result,
+        message: 'Password reset link sent successfully',
+        data: {},
     });
 }));
 const resetPassword = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const useremail = req.user.email;
-    const result = yield auth_services_1.AuthServices.setForgottenPasswordIntoDB(useremail, req.body);
+    yield auth_services_1.AuthServices.setForgottenPasswordIntoDB(req.body);
     return (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
         message: 'Password changed successfully',
-        data: result,
+        data: {},
     });
 }));
 const login = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -95,31 +88,14 @@ const logout = () => (req, res) => {
         data: {},
     });
 };
-const refreshToken = () => (req, res) => {
-    var _a;
-    const refreshToken = (_a = req.headers.cookie) === null || _a === void 0 ? void 0 : _a.split('=')[1];
-    const decoded = jsonwebtoken_1.default.verify(refreshToken, config_1.default.refresh_token_secret);
-    if (!decoded) {
-        return (0, sendResponse_1.sendResponse)(res, {
-            status: http_status_codes_1.StatusCodes.FORBIDDEN,
-            message: 'Accress token has been sent successfully',
-            data: null,
-        });
-    }
-    const { email, role } = decoded;
-    const jwtPayload = {
-        role,
-        email,
-    };
-    const token = jsonwebtoken_1.default.sign(jwtPayload, config_1.default.access_token_secret, {
-        expiresIn: config_1.default.access_token_expires_in,
-    });
+const refreshToken = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    const token = yield auth_services_1.AuthServices.renewAccessToken(req.cookies.refreshToken);
     return (0, sendResponse_1.sendResponse)(res, {
         status: http_status_codes_1.StatusCodes.OK,
-        message: 'Acceess token has been sent successfully',
+        message: 'Access token has been sent successfully',
         data: { token },
     });
-};
+}));
 exports.AuthControllers = {
     signup,
     login,

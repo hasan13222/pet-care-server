@@ -72,6 +72,7 @@ To add a feature module:
 - **User HTML:** pass post, comment and reply HTML through `sanitizeUserHtml` (`src/app/utils/sanitizeUserHtml.ts`) before saving it.
 - **Premium posts:** return posts only through `toSafePost` (`post.service.ts`), which replaces the content with a preview and sets `isLocked` for viewers who have not paid. Authors, admins and users in `accessUser` see everything.
 - **Payments:** `PATCH /api/posts/:id/payment` starts one, `PATCH /api/posts/:id/payment/confirm` checks it with Stripe and gives access. The `Payment` model keeps one Stripe payment per user and post. Never give access without checking Stripe. The price is in `payment.consts.ts`; the frontend shows it as fixed text.
+- **Password reset:** the emailed token is signed with the access secret plus the current password hash, so it works once, for 15 minutes, and never as a login.
 - **Passwords:** `password` is `select: 0` in the user model; use `.select('+password')` only to compare it. `User.create()` still returns the hash, so remove it before responding.
 - **Route order:** put fixed paths before parameter paths (`/me` before `/:userId`).
 - **Style:** Prettier with single quotes and semicolons. ESLint warns on `console`; do not add debug logging.
@@ -102,12 +103,14 @@ Loaded from `.env` by `src/app/config/index.ts`. There is no `.env.example`.
 | --- | --- |
 | `PORT` | HTTP port (the Thunder Client collection uses 5000) |
 | `DB_URL` | MongoDB connection string |
-| `NODE_ENV` | Capitalized: `Development` exposes error stacks, `Production` turns on SMTP `secure` |
+| `NODE_ENV` | Capitalized: `Development` exposes error stacks |
 | `SALT` | bcrypt salt rounds (a number) |
 | `ACCESS_TOKEN_SECRET_KEY`, `ACCESS_TOKEN_EXPIRY_TIME` | Access token signing and lifetime |
 | `REFRESH_TOKEN_SECRET_KEY`, `REFRESH_TOKEN_EXPIRY_TIME` | Refresh token signing and lifetime |
 | `STRIPE_SECRET_KEY` | Stripe API key; the client is created when the payment service loads |
-| `SMTP_PASSWORD` | Password for the Gmail sender account |
+| `SMTP_USER` | Gmail address that sends password reset emails; has a default in the config |
+| `SMTP_PASSWORD` | App password for that Gmail account |
+| `CLIENT_URL` | Website that password reset links open; defaults to the deployed frontend, so set it to `http://localhost:3000` locally |
 
 ## Guardrails
 

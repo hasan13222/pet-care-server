@@ -29,7 +29,7 @@ const authenticate = (token, requiredRoles) => __awaiter(void 0, void 0, void 0,
     // checking if the user is exist
     const user = yield user_model_1.User.findOne({ email: decoded.email });
     if (!user) {
-        throw new AppError_1.default(http_status_codes_1.StatusCodes.NOT_FOUND, 'This user is not found !!!');
+        throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'You are not authorized');
     }
     // Use the stored role: the one in the token may be out of date.
     const role = user.role;

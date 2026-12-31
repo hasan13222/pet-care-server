@@ -1,5 +1,9 @@
 export interface TChangePassword {
-    email: string;
-    oldPassword: string;
-    newPassword: string;
+  oldPassword: string;
+  newPassword: string;
+}
+
+export interface TResetPassword {
+  token: string;
+  newPassword: string;
 }
