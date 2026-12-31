@@ -2,7 +2,11 @@ import { StatusCodes } from 'http-status-codes';
 import AppError from '../../errors/AppError';
 import { User } from '../user/user.model';
 import { TUser } from './user.interface';
-import { PUBLIC_PROFILE_FIELDS, PUBLIC_USER_FIELDS } from './user.contsts';
+import {
+  PUBLIC_PROFILE_FIELDS,
+  PUBLIC_USER_FIELDS,
+  WITHOUT_CONTACT_FIELDS,
+} from './user.contsts';
 
 const getUserFromDB = async (email: string) => {
   const result = await User.findOne({ email: email }).select('+').populate({path: 'following', select: 'name profile_picture _id'});
@@ -50,12 +54,16 @@ const unfollowUserIntoDB = async (id: string, following: string) => {
 };
 
 const deleteUserFromDB = async (id: string) => {
-  const result = await User.findByIdAndDelete(id);
+  const result = await User.findByIdAndDelete(id).select(
+    WITHOUT_CONTACT_FIELDS,
+  );
   return result;
 };
 
 const promoterUserToAdmin = async (id: string) => {
-  const result = await User.findByIdAndUpdate(id, { role: 'admin' });
+  const result = await User.findByIdAndUpdate(id, { role: 'admin' }).select(
+    WITHOUT_CONTACT_FIELDS,
+  );
   return result;
 };
 

@@ -4,16 +4,17 @@ import { QueryFilter, HydratedDocument, UpdateQuery } from 'mongoose';
 import AppError from '../../errors/AppError';
 import { sanitizeUserHtml } from '../../utils/sanitizeUserHtml';
 import { USER_ROLE, PUBLIC_USER_FIELDS } from '../user/user.contsts';
-import { MAX_PAGE_SIZE } from './post.consts';
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './post.consts';
 import { TPost, TPostInteraction } from './post.interface';
 import { Post } from './post.model';
-import { canReadFullPost, getPreview } from './post.utils';
+import { canReadFullPost, getPreview, visibleTo } from './post.utils';
 
 // Every post in a response goes through here. It hides premium content from
 // viewers who have not paid, and sanitizes HTML saved before that was done on save.
 const toSafePost = (post: HydratedDocument<TPost>, viewer: JwtPayload) => {
-  const data = post.toObject();
-  const isLocked = !canReadFullPost(data, viewer);
+  // Who else paid is nobody's business, so it never leaves the server.
+  const { accessUser, ...data } = post.toObject();
+  const isLocked = !canReadFullPost({ ...data, accessUser }, viewer);
   if (data.description) {
     data.description = sanitizeUserHtml(data.description);
   }
@@ -38,9 +39,9 @@ const withSafeDescription = <T extends Partial<TPost>>(payload: T): T =>
 const findPosts = async (
   viewer: JwtPayload,
   filter: QueryFilter<TPost>,
-  limit = 0,
+  limit = 0, // 0 is no limit
 ) => {
-  const result = await Post.find(filter)
+  const result = await Post.find({ ...filter, ...visibleTo(viewer) })
     .populate('user', PUBLIC_USER_FIELDS)
     .populate({
       path: 'comments.userId',
@@ -72,7 +73,7 @@ const getMyPostFromDB = (viewer: JwtPayload) =>
 const getUserPostFromDB = (viewer: JwtPayload, userId: string) =>
   findPosts(viewer, { user: userId });
 
-/** `before` is the id of the last post on the previous page. No limit: all posts. */
+/** `before` is the id of the last post on the previous page. */
 const getAllPostFromDB = (
   viewer: JwtPayload,
   limit: number,
@@ -81,7 +82,7 @@ const getAllPostFromDB = (
   findPosts(
     viewer,
     before ? { _id: { $lt: before } } : {},
-    limit > 0 ? Math.min(Math.ceil(limit), MAX_PAGE_SIZE) : 0,
+    limit > 0 ? Math.min(Math.ceil(limit), MAX_PAGE_SIZE) : DEFAULT_PAGE_SIZE,
   );
 
 const getPostsSummaryFromDB = async () => {
@@ -110,7 +111,11 @@ const updateMatchingPost = async (
   update: UpdateQuery<TPost>,
   notFoundMessage = 'Post not found',
 ) => {
-  const result = await Post.findOneAndUpdate(filter, update, { returnDocument: 'after' });
+  const result = await Post.findOneAndUpdate(
+    { ...filter, ...visibleTo(user) },
+    update,
+    { returnDocument: 'after' },
+  );
   if (!result) {
     throw new AppError(StatusCodes.NOT_FOUND, notFoundMessage);
   }
@@ -123,6 +128,12 @@ const updatePostIntoDB = async (
   payload: Partial<TPost>,
 ) => {
   await checkCanModifyPost(id, user);
+  if (payload.status !== undefined && user.role !== USER_ROLE.admin) {
+    throw new AppError(
+      StatusCodes.FORBIDDEN,
+      'Only admins can block or unblock a post',
+    );
+  }
   return updateMatchingPost(user, { _id: id }, withSafeDescription(payload));
 };
 

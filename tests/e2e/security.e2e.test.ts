@@ -111,6 +111,28 @@ describe('user data', () => {
     }
   });
 
+  it('shows phone and address only to their owner', async () => {
+    const contact = { phone: '555-0100', address: '12 Kennel Road' };
+    await request(app).put('/api/users/me').set(alice.auth).send(contact);
+    await User.findByIdAndUpdate(bob.id, { role: 'admin' });
+
+    const own = await request(app).get('/api/users/me').set(alice.auth);
+    expect(own.body.data).toMatchObject(contact);
+    for (const [method, path] of [
+      ['get', ''],
+      ['patch', '/promote'],
+      ['delete', ''],
+    ] as const) {
+      const res = await request(app)
+        [method](`/api/users/${alice.id}${path}`)
+        .set(bob.auth);
+      expect(res.status).toBe(200);
+      expect(res.body.data.name).toBe('alice');
+      expect(res.body.data).not.toHaveProperty('phone');
+      expect(res.body.data).not.toHaveProperty('address');
+    }
+  });
+
   it('checks the current role, not the one in the token', async () => {
     const remove = (id: string) =>
       request(app).delete(`/api/users/${id}`).set(bob.auth);
@@ -175,6 +197,95 @@ describe('post ownership', () => {
     expect(await Post.countDocuments()).toBe(0);
     expect((await remove(alice)).status).toBe(404);
   });
+});
+
+describe('blocked posts', () => {
+  let id: string;
+  let carol: TSession;
+  const setStatus = (session: TSession, status: string) =>
+    request(app)
+      .patch(`/api/posts/${id}`)
+      .set(session.auth)
+      .send({ status });
+  const seenBy = async (session: TSession) => {
+    const lists = await Promise.all(
+      ['', `/${alice.id}`].map((path) =>
+        request(app).get(`/api/posts${path}`).set(session.auth),
+      ),
+    );
+    return lists.map(({ body }) => body.data.length);
+  };
+
+  beforeEach(async () => {
+    carol = await createSession('carol');
+    await User.findByIdAndUpdate(carol.id, { role: 'admin' });
+    id = await createPost(alice, { type: 'premium' });
+  });
+
+  it('are shown only to their author and admins', async () => {
+    expect(await seenBy(bob)).toEqual([1, 1]);
+    expect((await setStatus(carol, 'blocked')).status).toBe(200);
+
+    expect(await seenBy(bob)).toEqual([0, 0]);
+    expect(await seenBy(alice)).toEqual([1, 1]);
+    expect(await seenBy(carol)).toEqual([1, 1]);
+    const own = await request(app).get('/api/posts/my-post').set(alice.auth);
+    expect(own.body.data).toHaveLength(1);
+  });
+
+  it('can not be voted on, answered or bought by others', async () => {
+    await setStatus(carol, 'blocked');
+    for (const [path, body] of [
+      ['interact', { upvote: bob.id }],
+      ['interact', { comments: { comment: 'hi' } }],
+      ['payment', {}],
+    ] as const) {
+      const res = await request(app)
+        .patch(`/api/posts/${id}/${path}`)
+        .set(bob.auth)
+        .send(body);
+      expect(res.status).toBe(404);
+    }
+  });
+
+  it('are blocked and unblocked only by admins', async () => {
+    expect((await setStatus(alice, 'blocked')).status).toBe(403);
+    await setStatus(carol, 'blocked');
+    expect((await setStatus(alice, 'active')).status).toBe(403);
+    expect((await findPost(id)).status).toBe('blocked');
+
+    const created = await createPost(bob, { status: 'blocked' });
+    expect((await findPost(created)).status).toBe('active');
+  });
+});
+
+it('keeps the posts of a deleted user, without an author', async () => {
+  await createPost(alice);
+  await User.findByIdAndDelete(alice.id);
+  const res = await request(app).get('/api/posts').set(bob.auth);
+  expect(res.body.data).toMatchObject([
+    { description: '<p>Hello</p>', user: null },
+  ]);
+});
+
+it('never shows who paid for a post', async () => {
+  const id = await createPost(alice, { type: 'premium' });
+  await Post.findByIdAndUpdate(id, { accessUser: [bob.id] });
+  const responses = await Promise.all([
+    request(app).get('/api/posts').set(bob.auth),
+    request(app).get('/api/posts/my-post').set(alice.auth),
+    request(app).get(`/api/posts/${alice.id}`).set(bob.auth),
+    request(app)
+      .patch(`/api/posts/${id}/interact`)
+      .set(bob.auth)
+      .send({ upvote: bob.id }),
+  ]);
+  for (const { status, body } of responses) {
+    expect(status).toBe(200);
+    const [post] = [body.data].flat();
+    expect(post.isLocked).toBe(false);
+    expect(post).not.toHaveProperty('accessUser');
+  }
 });
 
 describe('post interactions', () => {

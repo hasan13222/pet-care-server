@@ -12,6 +12,7 @@ export interface TUser {
   profile_picture?: string;
   role?: TUserRole;
   following?: Types.ObjectId[];
+  sessionVersion?: number;
 }
 
 export type TUserLoginDetails = {

@@ -1,18 +1,23 @@
 import { StatusCodes } from 'http-status-codes';
 import { JwtPayload } from 'jsonwebtoken';
+import { QueryFilter } from 'mongoose';
 import Stripe from 'stripe';
 import config from '../../config';
 import AppError from '../../errors/AppError';
 import { POST_TYPE } from '../post/post.consts';
+import { TPost } from '../post/post.interface';
 import { Post } from '../post/post.model';
-import { canReadFullPost } from '../post/post.utils';
+import { canReadFullPost, visibleTo } from '../post/post.utils';
 import { PREMIUM_POST_PRICE } from './payment.consts';
 import { Payment } from './payment.model';
 
 const stripe = new Stripe(config.stripe_secret as string);
 
-const findPremiumPost = async (postId: string) => {
-  const post = await Post.findById(postId);
+const findPremiumPost = async (
+  postId: string,
+  filter: QueryFilter<TPost> = {},
+) => {
+  const post = await Post.findOne({ _id: postId, ...filter });
   if (!post) {
     throw new AppError(StatusCodes.NOT_FOUND, 'Post not found');
   }
@@ -73,7 +78,8 @@ const getPaymentIntent = async (postId: string, user: JwtPayload) => {
 };
 
 const startPremiumPayment = async (postId: string, user: JwtPayload) => {
-  const post = await findPremiumPost(postId);
+  // Nobody can start to pay for a blocked post that they can not see.
+  const post = await findPremiumPost(postId, visibleTo(user));
   if (canReadFullPost(post, user)) {
     return { hasAccess: true };
   }

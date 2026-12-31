@@ -2,14 +2,16 @@ import { Request, Response } from 'express';
 import { catchAsync } from '../../utils/catchAsync';
 import { sendAuthResponse, sendResponse } from '../../utils/sendResponse';
 import { AuthServices } from './auth.services';
+import { RateLimitServices } from '../rateLimit/rateLimit.service';
 import { StatusCodes } from 'http-status-codes';
 import { HydratedDocument } from 'mongoose';
 import { TUser } from '../user/user.interface';
 
-// create() and select('+password') both return the hash.
+// create() returns the hash, and logging in selects both hidden fields.
 const withoutPassword = (user: HydratedDocument<TUser>) => {
   const data: Partial<TUser> = user.toObject();
   delete data.password;
+  delete data.sessionVersion;
   return data;
 };
 
@@ -23,9 +25,15 @@ const signup = catchAsync(async (req: Request, res: Response) => {
 });
 
 const changePassword = catchAsync(async (req: Request, res: Response) => {
-  await AuthServices.changeUserPasswordIntoDB(req.user._id, req.body);
-  return sendResponse(res, {
+  // The change ends every session, so this one continues with new tokens.
+  const { token, refreshToken } = await AuthServices.changeUserPasswordIntoDB(
+    req.user._id,
+    req.body,
+  );
+  return sendAuthResponse(res, {
     status: StatusCodes.OK,
+    token,
+    refreshToken,
     message: 'Password changed successfully',
     data: {},
   });
@@ -41,7 +49,8 @@ const forgetPassword = catchAsync(async (req: Request, res: Response) => {
 });
 
 const resetPassword = catchAsync(async (req: Request, res: Response) => {
-  await AuthServices.setForgottenPasswordIntoDB(req.body);
+  const { email } = await AuthServices.setForgottenPasswordIntoDB(req.body);
+  await RateLimitServices.clearAttemptsFromDB('login', email);
   return sendResponse(res, {
     status: StatusCodes.OK,
     message: 'Password changed successfully',
@@ -52,6 +61,8 @@ const resetPassword = catchAsync(async (req: Request, res: Response) => {
 const login = catchAsync(async (req: Request, res: Response) => {
   const result = await AuthServices.loginAuth(req.body);
   const { token, user, refreshToken } = result;
+  // Only failed logins count towards the limit.
+  await RateLimitServices.clearAttemptsFromDB('login', user.email);
   return sendAuthResponse(res, {
     status: StatusCodes.OK,
     token,

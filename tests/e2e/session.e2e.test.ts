@@ -110,13 +110,69 @@ describe('change password', () => {
     expect(await loginStatus('bob@example.com', password)).toBe(200);
   });
 
-  it('needs the old password and a new one of at least 4 characters', async () => {
+  it('needs the old password and a new one of at least 8 characters', async () => {
     const wrongOld = await change({ oldPassword: 'wrong', newPassword });
-    const tooShort = await change({ oldPassword: password, newPassword: 'abc' });
+    const tooShort = await change({ oldPassword: password, newPassword: '7-chars' });
 
     expect(wrongOld.status).toBe(400);
     expect(tooShort.status).toBe(400);
     expect(await loginStatus(email, password)).toBe(200);
+  });
+});
+
+describe('sessions after a new password', () => {
+  const usable = async (session: { token: string; refreshToken: string }) => [
+    (
+      await request(app)
+        .get('/api/users/me')
+        .set('Authorization', `Bearer ${session.token}`)
+    ).status,
+    (
+      await post('/refresh-token').set(
+        'Cookie',
+        `refreshToken=${session.refreshToken}`,
+      )
+    ).status,
+  ];
+
+  it('ends the other sessions when the password is changed', async () => {
+    const other = (await post('/login', { email, password })).body;
+    const res = await post('/change-password', {
+      oldPassword: password,
+      newPassword,
+    }).set('Authorization', `Bearer ${token}`);
+
+    expect(await usable(other)).toEqual([401, 401]);
+    expect(await usable({ token, refreshToken })).toEqual([401, 401]);
+    // The person who changed it stays logged in, with new tokens.
+    expect(await usable(res.body)).toEqual([200, 200]);
+    const login = await post('/login', { email, password: newPassword });
+    expect(await usable(login.body)).toEqual([200, 200]);
+  });
+
+  it('ends every session when the password is reset', async () => {
+    await post('/forget-password', { email });
+    const link = new URL(vi.mocked(sendEmail).mock.lastCall![1]);
+    const res = await post('/reset-password', {
+      token: link.searchParams.get('token'),
+      newPassword,
+    });
+
+    expect(res.status).toBe(200);
+    expect(await usable({ token, refreshToken })).toEqual([401, 401]);
+  });
+
+  it('keeps sessions from before this check existed', async () => {
+    const old = {
+      token: jwt.sign({ email }, ACCESS_SECRET),
+      refreshToken: jwt.sign({ email }, REFRESH_SECRET),
+    };
+    expect(await usable(old)).toEqual([200, 200]);
+  });
+
+  it('does not show the session counter', async () => {
+    const res = await post('/login', { email, password });
+    expect(res.body.data).not.toHaveProperty('sessionVersion');
   });
 });
 

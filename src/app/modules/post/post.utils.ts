@@ -1,4 +1,5 @@
 import { JwtPayload } from 'jsonwebtoken';
+import { QueryFilter } from 'mongoose';
 import { htmlToText } from '../../utils/sanitizeUserHtml';
 import { USER_ROLE } from '../user/user.contsts';
 import { POST_TYPE } from './post.consts';
@@ -19,6 +20,12 @@ export const canReadFullPost = (
     !!post.accessUser?.some((id) => String(id) === viewerId)
   );
 };
+
+/** Matches the posts a viewer may see: blocked ones only if they wrote them. */
+export const visibleTo = (viewer: JwtPayload): QueryFilter<TPost> =>
+  viewer.role === USER_ROLE.admin
+    ? {}
+    : { $or: [{ status: { $ne: 'blocked' } }, { user: viewer._id }] };
 
 /** The first third of the text, without formatting or images. */
 export const getPreview = (html: string) => {

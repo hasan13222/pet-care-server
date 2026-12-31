@@ -1,3 +1,4 @@
+export const DEFAULT_PAGE_SIZE = 10;
 // The most posts one page of the feed can have.
 export const MAX_PAGE_SIZE = 50;
 
