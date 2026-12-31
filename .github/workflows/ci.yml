@@ -35,3 +35,5 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Start the build under Vercel's Node settings
+        run: npm run test:startup
